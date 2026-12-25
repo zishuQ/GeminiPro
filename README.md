@@ -18,18 +18,18 @@
 
 ## 快速开始
 
-在 **Linux 或 Windows WSL** 中准备 Node.js 24+ 和 npm。连接前确认你的 [Gemini 账号能添加自定义应用](https://support.google.com/gemini/answer/17209137?hl=en)，并准备一个能转发到本机的公网 HTTPS 域名。
+支持 **Windows 原生、Linux、macOS 和 WSL**，运行环境为 Node.js 24+ 和 npm。连接前确认你的 [Gemini 账号能添加自定义应用](https://support.google.com/gemini/answer/17209137?hl=en)，并准备一个能转发到本机的公网 HTTPS 域名。
 
 ### 1. 安装命令行工具
 
-直接用 npm 安装 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.2.0) 中的预构建包，无需克隆或编译。
+直接用 npm 安装 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.3.0) 中的预构建包，无需克隆或编译。
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.2.0/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.3.0/geminipro.tgz
 geminipro --version
 ```
 
-应输出 `0.2.0`。下文使用全局命令。想从源码运行或升级旧版，请看[安装选项](docs/setup.md#安装选项)。
+Windows 可直接在 PowerShell 中安装。若执行策略拦截脚本，用 `npm.cmd` 和 `geminipro.cmd`。只有在 Windows 上运行 Bash 命令时才需要 Git Bash。详见[平台配置与源码安装](docs/setup.md#安装选项)。
 
 ### 2. 配置自己的 HTTPS 入口
 
@@ -47,12 +47,23 @@ geminipro --version
 geminipro init
 ```
 
-### 3. 用一个测试文件启动
+### 3. 挂载工作区并启动
+
+单个项目可以直接将配置里的 `PROJECTS_DIR` 设为本地绝对路径，如 `D:/work/my-project`。要同时接入多个项目，保留默认目录，按系统选择下面一组命令。请替换项目路径，示例中的 `geminipro status` 会初始化默认目录。
+
+**Windows · PowerShell**
+
+```powershell
+geminipro status
+New-Item -ItemType Junction -Path "$HOME\geminipro-projects\my-project" -Target 'D:\work\my-project'
+geminipro start
+```
+
+**Linux · macOS · WSL**
 
 ```bash
-mkdir -p ~/geminipro-projects/demo
-date -u > ~/geminipro-projects/demo/hello.txt
-cat ~/geminipro-projects/demo/hello.txt
+geminipro status
+ln -s "$HOME/workspace/my-project" "$HOME/geminipro-projects/my-project"
 geminipro start
 ```
 
@@ -64,9 +75,9 @@ geminipro start
 2. 核对浏览器地址和授权范围，在自己托管的授权页输入 **Owner PIN**。不要把它发到对话里。
 3. 返回 Gemini，保存为 **GeminiPro**，在任务模式中输入下面这句话。
 
-> @GeminiPro 请读取 demo/hello.txt，只返回文件里的原文，不要执行命令。
+> @GeminiPro 列出已授权的工作区，打开 my-project，读一下 README.md，给出项目的测试命令和对应行号。只读，不运行命令。
 
-把回复与终端里 `cat` 打印的 UTC 时间比对。两者一致，就验证了从网页到本地文件的整条链路。
+将文件名换成项目中实际存在的文件，核对返回内容和本地版本。
 
 <details>
 <summary>查看授权页示例</summary>
@@ -75,16 +86,9 @@ geminipro start
 
 </details>
 
-## 接入自己的项目
+## 工作区管理
 
-把要开放的项目链接到工作目录。先将第一行路径替换为自己的项目。
-
-```bash
-project="$HOME/workspace/my-project"
-ln -s "$project" ~/geminipro-projects/my-project
-```
-
-按 `q` 停止后，再执行 `geminipro start`。服务会加载工作目录和顶层非隐藏目录软链接，跳过失效链接。**变更授权范围后需要重新关联**，普通重启保留已有授权。
+服务加载工作目录及顶层非隐藏目录链接（含 Windows 目录联接），跳过失效链接。增删链接后按 `q` 退出并重新运行 `geminipro start`。**授权范围改变时需要重新关联**，普通重启保留已有授权。
 
 | 想做什么 | 可以这样问 Gemini |
 | --- | --- |

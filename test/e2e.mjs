@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes, createHash } from 'node:crypto'
 import {
   symlinkSync,
@@ -21,7 +21,11 @@ mkdirSync(tmp + '/projects')
 mkdirSync(tmp + '/linked')
 symlinkSync(tmp + '/linked', tmp + '/projects/example', 'junction')
 symlinkSync(tmp + '/missing', tmp + '/projects/broken', 'junction')
-writeFileSync(tmp + '/linked/sample.md', 'LINK_OK')
+const git = (...args) => execFileSync('git', args, { cwd: join(tmp, 'linked') })
+git('init', '--quiet')
+writeFileSync(tmp + '/linked/sample.md', 'BEFORE_REVIEW\n')
+git('add', '--', 'sample.md')
+writeFileSync(tmp + '/linked/sample.md', 'LINK_OK\n')
 writeFileSync(tmp + '/projects/probe.txt', 'GEMINIPRO_SAMPLE_OK')
 let child
 async function start() {
@@ -188,6 +192,11 @@ try {
       })
     ).includes('LINK_OK')
   )
+  const diff = await invoke('git_diff', { workspace_id: linked.structuredContent.workspace_id })
+  assert(!diff.isError)
+  assert.match(JSON.stringify(diff), /-BEFORE_REVIEW/)
+  assert.match(JSON.stringify(diff), /\+LINK_OK/)
+  console.log('PASS uncommitted Git diff in linked project')
   assert((await invoke('open_workspace', { root: tmp + '/state' })).isError)
   await request('/mcp', json(init, { ...h, origin: 'https://unrelated.example' }), 403)
   const read = await invoke('read', {

@@ -1,19 +1,19 @@
-# 我让网页版 Gemini 翻了翻我的论文文件夹
+# 反重力写代码，Gemini Chat 看 diff
 
-最近在改论文，电脑里一堆 PDF。我拿 Gemini 做了个小测试，问它：
+反重力（Antigravity）有额度，Gemini Chat 也有额度，我这个号用下来两边是分开算的。平时写代码光顾着用反重力了，Chat 那份闲着也是闲着，不用白不用。
 
-「帮我看看论文目录下，fig 开头的 PDF 有哪些？」
+拿 Chat 做 code review，最烦的就是搬代码。只贴个 diff 看不出上下文，再把调用方、测试挨个贴过去，我自己都快看完了。
 
-我没传文件，也没把目录截图发给它。它列出了 9 张图，连 previews 文件夹里的两份预览稿都翻出来了。我打开文件夹挨个对了一遍，居然全对 😂
+所以我基于 CodexPro 改了个 MCP 服务，叫 GeminiPro，把网页版 Gemini 接到了本地工作区。现在反重力改完代码，哪怕还没 commit，我也可以直接在 Chat 的任务模式里问它。
 
-之前想让它帮忙看项目，我得先自己找一遍相关文件。最烦的是刚传完，它说还得看看另一个文件。
+> @GeminiPro 看下这次改动，顺着调用链查一下，哪些地方可能受影响？先别改代码，把漏掉的测试列给我。
 
-所以我在 CodexPro 的基础上改了个自己用的小工具，叫 GeminiPro。把本地项目接到 Gemini 网页版以后，在对话里 @GeminiPro 就能让它自己找了。
+我最喜欢的是中间不用先 push 一次，两个窗口看的就是同一个工作区。
 
-我用的是 Windows + WSL。装工具现在一条 npm 命令就够了，稍微折腾点的是配公网 HTTPS 地址。我自己用的 Cloudflare Tunnel，配置过程写在 README 里了。
+我还拿论文目录试了一下，让它找 fig 开头的 PDF。根目录 9 份，previews 里另外 2 份，它都找出来了。
 
-开源版默认只读。想让它改代码、跑命令也能开权限。提醒一句，读出来的内容会发给 Gemini，大家先拿个没敏感信息的小项目试试。
+Windows、Linux、macOS 都能跑。npm 一条命令装好，接入还需要一个公网 HTTPS 地址，我用的是 Cloudflare Tunnel。默认只读，文件内容会发给 Gemini，接哪些项目自己选。
 
-GitHub 搜 zishuQ/GeminiPro 就能找到，MIT 开源。
+GitHub 搜 zishuQ/GeminiPro，MIT 开源。
 
-#Gemini #MCP #开源项目 #论文写作 #程序员日常
+#Antigravity #Gemini #MCP #开源项目 #程序员日常

@@ -4,6 +4,15 @@
 
 **命令行版**使用 GitHub Release 中的预构建包。按 [README](../README.md) 安装后，可从任意目录运行 `geminipro`。升级时用新版安装命令覆盖同名包即可，用户配置与授权保存在安装目录之外。使用 `npm uninstall -g geminipro` 卸载程序前，先停止服务并撤销授权。
 
+| 系统 | 项目目录示例 | 复制地址 / 打开浏览器 | 完整模式的 Bash |
+| --- | --- | --- | --- |
+| Windows 原生 | `D:/work/repo` | `clip.exe` / `explorer.exe` | Git for Windows |
+| Linux | `~/work/repo` | `wl-copy`、`xclip` 或 `xsel` / `xdg-open` | 系统 Bash |
+| macOS | `~/work/repo` | `pbcopy` / `open` | 系统 Bash |
+| WSL | `~/work/repo` | `clip.exe` / `explorer.exe` | 发行版内的 Bash |
+
+Windows 原生使用本地盘符绝对路径或 `~/`，不支持 UNC 共享路径。默认配置位于 `%USERPROFILE%\.config\geminipro\config.env`。状态目录使用独立 NTFS 目录，保留系统自带的 Windows PowerShell 以检查访问控制。若 Git Bash 安装在自定义位置，可指定 `BASH_EXECUTABLE=C:/Program Files/Git/bin/bash.exe`。Git 相关操作需要安装 Git。
+
 **源码版**适合需要修改代码或本地测试的人。先安装 Node.js 24 和 Git。
 
 ```bash
@@ -36,7 +45,7 @@ ACCESS=read
 
 使用 Cloudflare 时，按[官方隧道指南](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/)在运行 GeminiPro 的机器上安装并连接 cloudflared。在隧道中添加公开应用路由，主机名填你的子域名，服务类型选 HTTP，目标填 `127.0.0.1:8787`，路径留空。WSL 用户可以将两个进程都运行在同一 WSL 发行版。
 
-在另一个终端执行下列命令。把示例地址换成你的域名。
+在另一个终端执行下列命令。把示例地址换成你的域名。Windows 用户可在 Git Bash 中执行，或在 PowerShell 中使用 `$origin = "https://mcp.example.com"` 并将 `curl` 换成 `curl.exe`。
 
 ```bash
 origin=https://mcp.example.com
@@ -55,7 +64,7 @@ curl -i "$origin/mcp"
 - **OAuth 令牌已签发** 表示授权或刷新请求成功。
 - **收到通过认证的 MCP 工具请求** 表示 Gemini 已经发起工具发现或调用。请再核对示例文件返回值。
 
-终端快捷键包括 Enter 打开关联页面、c 复制网址、u 显示网址、o 查看本地状态、h 帮助、q 退出。打开网页依赖 WSL 的 explorer.exe 或 Linux 的 xdg-open，复制依赖 clip.exe 或 wl-copy。没有图形界面时直接复制 Server URL。
+终端快捷键包括 Enter 打开关联页面、c 复制网址、u 显示网址、o 查看本地状态、h 帮助、q 退出。没有图形界面时直接复制 Server URL。
 
 ## 常见问题
 
@@ -70,7 +79,7 @@ curl -i "$origin/mcp"
 | 重复确认 | 在 Gemini 关联应用中打开 GeminiPro，逐项检查操作权限。[Google 权限说明](https://support.google.com/gemini/answer/18766567?hl=zh-Hans) |
 | 需要停用 | 先停止服务，再运行 geminipro revoke，并在 Gemini 中断开连接。长期停用时同时移除公网路由 |
 
-所有配置键都支持带 `GEMINIPRO_` 前缀的环境变量覆盖，例如 `GEMINIPRO_PORT=9000`。请在运行管理命令时使用同样的配置。使用专用状态目录，权限为 700。更换端口或状态目录会使用另一份数据库，请先在旧配置下撤销不再需要的授权。
+所有配置键都支持带 `GEMINIPRO_` 前缀的环境变量覆盖，例如 `GEMINIPRO_PORT=9000`。请在运行管理命令时使用同样的配置。Linux、macOS 和 WSL 的专用状态目录权限为 700。Windows 下若已有目录允许其他普通用户访问，程序会拒绝启动，请使用新的专用目录。更换端口或状态目录会使用另一份数据库，请先在旧配置下撤销不再需要的授权。
 
 ## 开发与测试
 
