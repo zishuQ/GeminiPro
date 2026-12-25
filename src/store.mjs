@@ -15,7 +15,7 @@ export function openStore(dir, port) {
   process.umask(0o077)
   const file = new URL('oauth-' + port + '.sqlite', dir)
   const db = new DatabaseSync(file)
-  chmodSync(file, 0o600)
+  if (process.platform !== 'win32') chmodSync(file, 0o600)
   db.exec(`
     PRAGMA foreign_keys=ON;
     PRAGMA busy_timeout=3000;
@@ -79,6 +79,9 @@ export function openStore(dir, port) {
         insert.run(hash(refresh_token), id, 'refresh', now + lifetime)
         return { access_token, refresh_token, token_type: 'Bearer', expires_in: hour, scope: 'mcp' }
       })
+    },
+    close() {
+      db.close()
     },
     accepts(token) {
       return (

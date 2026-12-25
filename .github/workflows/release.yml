@@ -50,7 +50,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           cat > notes.md <<EOF_NOTES
-          在 Linux 或 Windows WSL 中使用 Node.js 24+ 和 npm 安装，无需克隆仓库或手动构建。
+          在 Windows、Linux、macOS 或 WSL 中使用 Node.js 24+ 和 npm 安装，无需克隆仓库或手动构建。
 
           \`\`\`bash
           npm install -g https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/geminipro.tgz

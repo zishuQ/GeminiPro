@@ -1,3 +1,4 @@
+import { desktopCommands } from './platform.mjs'
 import { codeCommand, configFile } from './config-file.mjs'
 import { origin, warning, access } from './settings.mjs'
 import { spawnSync } from 'node:child_process'
@@ -96,16 +97,15 @@ export function terminal(config, auth) {
       } else if (k.name === 'h') keys()
       else if (k.name === 'u') console.log(url)
       else if (k.name === 'c') {
-        const r = spawnSync(process.env.WSL_DISTRO_NAME ? 'clip.exe' : 'wl-copy', [], {
-          input: url,
-          timeout: 3000
-        })
-        console.log(r.status === 0 ? 'OK Server URL copied' : url)
+        const copied = desktopCommands().copy.some(
+          ([exe, ...args]) => spawnSync(exe, args, { input: url, timeout: 3000 }).status === 0
+        )
+        console.log(copied ? 'OK Server URL copied' : url)
       } else if (k.name === 'return') {
-        const r = spawnSync(process.env.WSL_DISTRO_NAME ? 'explorer.exe' : 'xdg-open', [settings], {
-          timeout: 3000
-        })
-        if (r.error || ![0, 1].includes(r.status)) console.log(settings)
+        const { open } = desktopCommands()
+        const r = spawnSync(open, [settings], { timeout: 3000 })
+        if (r.error || (r.status !== 0 && !(open === 'explorer.exe' && r.status === 1)))
+          console.log(settings)
       }
     })
   }

@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { delimiter } from 'node:path'
-import { dir, root, projects, access, port, origin } from './settings.mjs'
+import { bashPath, dir, root, projects, access, port, origin } from './settings.mjs'
 import { openStore } from './store.mjs'
 const command = process.argv[2] || 'start'
 if (command === 'code') {
@@ -23,6 +23,7 @@ if (command === 'code') {
     CODEXPRO_ROOT: root,
     CODEXPRO_ALLOWED_ROOTS: projects.join(delimiter),
     CODEXPRO_PORT: String(port),
+    CODEXPRO_BASH_EXECUTABLE: bashPath,
     CODEXPRO_TOOL_MODE: 'full',
     CODEXPRO_WRITE_MODE: access === 'read' ? 'off' : 'workspace',
     CODEXPRO_BASH_MODE: access === 'full' ? 'full' : 'off',

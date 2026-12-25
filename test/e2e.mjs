@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { spawn } from 'node:child_process'
 import { randomBytes, createHash } from 'node:crypto'
 import {
@@ -10,15 +12,15 @@ import {
   rmSync
 } from 'node:fs'
 import assert from 'node:assert/strict'
-const tmp = mkdtempSync('/tmp/codexpro-test-'),
+const tmp = mkdtempSync(join(tmpdir(), 'geminipro test-')),
   secret = randomBytes(32).toString('hex')
 import { once } from 'node:events'
 import { openStore } from '../src/store.mjs'
 import { pathToFileURL } from 'node:url'
 mkdirSync(tmp + '/projects')
 mkdirSync(tmp + '/linked')
-symlinkSync(tmp + '/linked', tmp + '/projects/example')
-symlinkSync(tmp + '/missing', tmp + '/projects/broken')
+symlinkSync(tmp + '/linked', tmp + '/projects/example', 'junction')
+symlinkSync(tmp + '/missing', tmp + '/projects/broken', 'junction')
 writeFileSync(tmp + '/linked/sample.md', 'LINK_OK')
 writeFileSync(tmp + '/projects/probe.txt', 'GEMINIPRO_SAMPLE_OK')
 let child
@@ -38,7 +40,7 @@ async function start() {
   child.stderr.on('data', (b) =>
     console.error(b.toString().replaceAll(secret, '***').slice(0, 200))
   )
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 400; i++) {
     if (child.exitCode !== null) throw Error('startup')
     try {
       await fetch(base)
@@ -138,7 +140,8 @@ try {
   await request('/token', form({ ...data, code_verifier: 'a'.repeat(50) }), 400)
   const tokens = await (await request('/token', form(data))).json()
   await request('/token', form(data), 400)
-  assert.equal(statSync(tmp + '/state/oauth-18787.sqlite').mode & 0o777, 0o600)
+  if (process.platform !== 'win32')
+    assert.equal(statSync(tmp + '/state/oauth-18787.sqlite').mode & 0o777, 0o600)
   const file = readFileSync(tmp + '/state/oauth-18787.sqlite')
   assert(!file.includes(tokens.access_token) && !file.includes(tokens.refresh_token))
   await restart()
@@ -214,12 +217,23 @@ try {
     assert(!result.isError)
     console.log('PASS', first.name)
   }
+  if (mode === 'full') {
+    const bash = await invoke('bash', {
+      workspace_id: root.structuredContent.workspace_id,
+      command: 'echo GEMINIPRO_SHELL_OK'
+    })
+    assert(
+      !bash.isError && bash.structuredContent?.stdout?.includes('GEMINIPRO_SHELL_OK'),
+      JSON.stringify(bash).slice(0, 600)
+    )
+  }
   const storage = openStore(pathToFileURL(tmp + '/state/'), 18787)
   if (mode === 'edit') storage.bind('changed policy')
   else storage.revokeAll()
+  storage.close()
   await request('/mcp', json(init, h), 401)
   console.log('PASS two hard restarts, refresh rotation, storage permissions, revocation')
 } finally {
   child.kill()
-  rmSync(tmp, { recursive: true, force: true })
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 10 })
 }

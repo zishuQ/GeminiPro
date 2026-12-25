@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 // Build from the pinned MIT release. Never edit the user's global CodexPro install.
 import { cpSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -10,8 +11,7 @@ mkdirSync('.runtime', { recursive: true })
 rmSync('.runtime/dist', { force: true, recursive: true })
 cpSync(upstream + '/dist', '.runtime/dist', {
   recursive: true,
-  filter: (f) =>
-    !f.endsWith('.map') && !['server.js', 'http.js', 'stdio.js'].includes(f.split('/').at(-1))
+  filter: (f) => !f.endsWith('.map') && !['server.js', 'http.js', 'stdio.js'].includes(basename(f))
 })
 cpSync(upstream + '/LICENSE', '.runtime/LICENSE')
 cpSync(upstream + '/package.json', '.runtime/package.json')

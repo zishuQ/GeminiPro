@@ -1,9 +1,10 @@
 import { parseEnv } from 'node:util'
 import { existsSync, readFileSync, mkdirSync, realpathSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { resolve, sep, delimiter } from 'node:path'
+import { resolve, sep, delimiter, parse, isAbsolute, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { checkState, contains } from './platform.mjs'
 import { configFile as file, parseOrigin } from './config-file.mjs'
 const local = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {}
 const setting = (name, def) => process.env['GEMINIPRO_' + name] ?? local[name] ?? def
@@ -19,13 +20,16 @@ if (
   throw Error('Expected PORT 1024–65535 and ACCESS read, edit or full')
 function directory(name, def) {
   const path = setting(name, def)
-  if (!path.startsWith('~/') && !path.startsWith('/'))
-    throw Error(name + ' must be absolute or start with ~/')
-  const dest = resolve(path.replace(/^~\//, homedir() + '/'))
-  mkdirSync(dest, { recursive: true, mode: 0o700 })
+  const home = realpathSync(homedir())
+  const expanded = path.startsWith('~/') ? resolve(home, path.slice(2)) : path
+  if (!isAbsolute(expanded) || (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(expanded)))
+    throw Error(name + ' must be a local absolute path or start with ~/')
+  const dest = resolve(expanded)
+  const created = mkdirSync(dest, { recursive: true, mode: 0o700 }) !== undefined
   const real = realpathSync(dest)
-  if (real === sep || real === realpathSync(homedir()))
+  if (real === parse(real).root || relative(home, real) === '')
     throw Error('Use a dedicated subdirectory for ' + name)
+  if (name === 'STATE_DIR') checkState(real, created)
   return real
 }
 const state = directory('STATE_DIR', '~/.local/state/geminipro')
@@ -46,15 +50,15 @@ for (const p of [root, ...projects]) {
   if (
     p.includes(delimiter) ||
     p.trim() !== p ||
-    p === sep ||
-    p === realpathSync(homedir()) ||
-    (state + sep).startsWith(p + sep) ||
-    (p + sep).startsWith(state + sep)
+    p === parse(p).root ||
+    relative(realpathSync(homedir()), p) === '' ||
+    contains(p, state) ||
+    contains(state, p)
   )
     throw Error('Invalid workspace or overlap with STATE_DIR: ' + p)
 }
-if (statSync(state).mode & 0o077)
-  throw Error('STATE_DIR must be private. Use a dedicated directory with mode 700.')
+export const bashPath = setting('BASH_EXECUTABLE', '')
+if (bashPath && !isAbsolute(bashPath)) throw Error('BASH_EXECUTABLE must be an absolute path')
 export const policy = JSON.stringify([origin, access, root, ...projects.sort()])
 export const warning = {
   read: 'Gemini 可以读取授权目录中的项目内容。请确认目录内没有敏感数据。',

@@ -1,9 +1,11 @@
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { randomBytes, createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
-const tmp = mkdtempSync('/tmp/gemini-browser-')
+const tmp = mkdtempSync(join(tmpdir(), 'gemini-browser-'))
 const base = 'http://127.0.0.1:18789',
   origin = 'https://mcp.example.test'
 const child = spawn(process.execPath, [process.env.TEST_CLI || process.cwd() + '/src/cli.mjs'], {
@@ -21,7 +23,7 @@ let browser
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   const page = await browser.newPage()
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 400; i++) {
     try {
       await fetch(base)
       break
@@ -99,5 +101,5 @@ try {
 } finally {
   child.kill()
   await browser?.close()
-  rmSync(tmp, { recursive: true, force: true })
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 10 })
 }
