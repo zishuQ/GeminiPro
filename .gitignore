@@ -1,0 +1,14 @@
+node_modules/
+.runtime/
+.env*
+!.env.example
+*.sqlite*
+*.db*
+approval-*
+*.log
+*.pem
+*.key
+*.tgz
+playwright-report/
+test-results/
+.DS_Store

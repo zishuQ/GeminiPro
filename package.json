@@ -1,0 +1,36 @@
+{
+  "name": "geminipro-local-mcp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Connect Gemini Web to local projects with OAuth and a read-only default.",
+  "license": "MIT",
+  "repository": "github:zishuQ/GeminiPro",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node src/cli.mjs",
+    "code": "node src/cli.mjs code",
+    "status": "node src/cli.mjs status",
+    "revoke": "node src/cli.mjs revoke",
+    "test": "npm run build && node test/e2e.mjs && node test/e2e.mjs edit && node test/e2e.mjs full",
+    "test:browser": "node test/browser.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "codexpro": "0.30.2",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.0",
+    "prettier": "^3.6.0"
+  },
+  "overrides": {
+    "codexpro": {
+      "zod": "4.6.7",
+      "minimatch": "11.0.23"
+    }
+  }
+}

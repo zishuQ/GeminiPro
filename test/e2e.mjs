@@ -1,0 +1,225 @@
+import { spawn } from 'node:child_process'
+import { randomBytes, createHash } from 'node:crypto'
+import {
+  symlinkSync,
+  writeFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  rmSync
+} from 'node:fs'
+import assert from 'node:assert/strict'
+const tmp = mkdtempSync('/tmp/codexpro-test-'),
+  secret = randomBytes(32).toString('hex')
+import { once } from 'node:events'
+import { openStore } from '../src/store.mjs'
+import { pathToFileURL } from 'node:url'
+mkdirSync(tmp + '/projects')
+mkdirSync(tmp + '/linked')
+symlinkSync(tmp + '/linked', tmp + '/projects/example')
+symlinkSync(tmp + '/missing', tmp + '/projects/broken')
+writeFileSync(tmp + '/linked/sample.md', 'LINK_OK')
+writeFileSync(tmp + '/projects/probe.txt', 'GEMINIPRO_SAMPLE_OK')
+let child
+async function start() {
+  child = spawn(process.execPath, [process.cwd() + '/src/cli.mjs'], {
+    cwd: tmp,
+    env: {
+      ...process.env,
+      GEMINIPRO_STATE_DIR: tmp + '/state',
+      GEMINIPRO_ACCESS: process.argv[2] || 'read',
+      GEMINIPRO_PUBLIC_ORIGIN: 'https://mcp.example.test',
+      GEMINIPRO_PROJECTS_DIR: tmp + '/projects',
+      GEMINIPRO_PORT: '18787',
+      CODEXPRO_HTTP_TOKEN: secret
+    }
+  })
+  child.stderr.on('data', (b) =>
+    console.error(b.toString().replaceAll(secret, '***').slice(0, 200))
+  )
+  for (let i = 0; i < 60; i++) {
+    if (child.exitCode !== null) throw Error('startup')
+    try {
+      await fetch(base)
+      break
+    } catch {
+      await new Promise((r) => setTimeout(r, 100))
+    }
+  }
+  if (child.exitCode !== null) throw Error('startup failed')
+}
+async function restart() {
+  const done = once(child, 'exit')
+  child.kill('SIGKILL')
+  await done
+  await start()
+}
+const base = 'http://127.0.0.1:18787',
+  origin = 'https://mcp.example.test',
+  resource = origin + '/mcp'
+const form = (data) => ({ method: 'POST', body: new URLSearchParams(data), headers: { origin } })
+const json = (data, h = {}) => ({
+  method: 'POST',
+  body: JSON.stringify(data),
+  headers: {
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+    ...h
+  }
+})
+async function request(path, opts = {}, status = 200) {
+  const r = await fetch(base + path, { redirect: 'manual', ...opts })
+  if (r.status !== status)
+    throw Error(path.split('?')[0] + ' ' + r.status + ' ' + (await r.text()).slice(0, 180))
+  return r
+}
+try {
+  await start()
+  assert(
+    (await request('/mcp', {}, 401)).headers.get('www-authenticate').includes('resource_metadata')
+  )
+  for (const p of [
+    'oauth-protected-resource',
+    'oauth-protected-resource/mcp',
+    'oauth-authorization-server'
+  ])
+    await request('/.well-known/' + p)
+  const redirect_uri = 'https://oauth-redirect.googleusercontent.com/r/test'
+  const register = (u) => json({ redirect_uris: [u], token_endpoint_auth_method: 'none' })
+  await request('/register', register('https://example.com/r/test'), 400)
+  const { client_id } = await (await request('/register', register(redirect_uri), 201)).json()
+  const code_verifier = randomBytes(40).toString('base64url')
+  const code_challenge = createHash('sha256').update(code_verifier).digest('base64url')
+  const page = await (
+    await request(
+      '/authorize?' +
+        new URLSearchParams({
+          client_id,
+          redirect_uri,
+          resource,
+          code_challenge,
+          code_challenge_method: 'S256',
+          state: 'abc',
+          response_type: 'code',
+          scope: 'mcp'
+        })
+    )
+  ).text()
+  const nonce = page.match(/name=nonce value="([^"]+)/)[1]
+  for (const source of ['null', 'https://example.org']) {
+    const blocked = await request(
+      '/approve',
+      {
+        ...form({ nonce, pin: readFileSync(tmp + '/state/approval-18787', 'utf8').trim() }),
+        headers: { origin: source }
+      },
+      403
+    )
+    assert((await blocked.text()).includes('请求来源'))
+  }
+  await request('/approve', form({ nonce, pin: 'bad' }), 403)
+  const html = await (
+    await request(
+      '/approve',
+      form({ nonce, pin: readFileSync(tmp + '/state/approval-18787', 'utf8').trim() })
+    )
+  ).text()
+  const loc = new URL(html.match(/id="callback" href="([^"]+)/)[1].replaceAll('&amp;', '&'))
+  assert.equal(loc.searchParams.get('state'), 'abc')
+  const data = {
+    code: loc.searchParams.get('code'),
+    grant_type: 'authorization_code',
+    client_id,
+    redirect_uri,
+    resource,
+    code_verifier
+  }
+  await request('/token', form({ ...data, code_verifier: 'a'.repeat(50) }), 400)
+  const tokens = await (await request('/token', form(data))).json()
+  await request('/token', form(data), 400)
+  assert.equal(statSync(tmp + '/state/oauth-18787.sqlite').mode & 0o777, 0o600)
+  const file = readFileSync(tmp + '/state/oauth-18787.sqlite')
+  assert(!file.includes(tokens.access_token) && !file.includes(tokens.refresh_token))
+  await restart()
+  const refresh = form({
+    grant_type: 'refresh_token',
+    client_id,
+    refresh_token: tokens.refresh_token,
+    resource
+  })
+  const { access_token } = await (await request('/token', refresh)).json()
+  await request('/token', refresh, 400)
+  await restart()
+  await request('/token', refresh, 400)
+  const h = { authorization: 'Bearer ' + access_token }
+  await request('/admin/profile', { headers: h }, 404)
+  const rpc = (method, params = {}) => ({ jsonrpc: '2.0', method, params, id: 1 })
+  const init = rpc('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'test', version: '1' }
+  })
+  await request('/mcp?codexpro_token=' + secret, json(init), 401)
+  await request('/mcp', json(init, { authorization: 'Bearer ' + secret }), 401)
+  const call = async (body) => (await (await request('/mcp', json(body, h))).json()).result
+  assert.equal((await call(init)).serverInfo.name, 'GeminiPro')
+  await request('/mcp', json(init, { authorization: 'Bearer ' + tokens.access_token }))
+  const { tools } = await call(rpc('tools/list'))
+  console.log('PASS OAuth, legacy rejected, tools', tools.map((t) => t.name).join(','))
+  const names = tools.map((t) => t.name)
+  const mode = process.argv[2] || 'read'
+  assert.equal(names.includes('bash'), mode === 'full')
+  assert.equal(names.includes('write'), mode !== 'read')
+  assert.equal(names.includes('geminipro'), mode === 'full')
+  const invoke = (name, args = {}) => call(rpc('tools/call', { name, arguments: args }))
+  const root = await invoke('open_current_workspace')
+  assert(!root.isError)
+  const linked = await invoke('open_workspace', { root: tmp + '/linked' })
+  assert(!linked.isError)
+  assert(
+    JSON.stringify(
+      await invoke('read', {
+        path: 'sample.md',
+        workspace_id: linked.structuredContent.workspace_id
+      })
+    ).includes('LINK_OK')
+  )
+  assert((await invoke('open_workspace', { root: tmp + '/state' })).isError)
+  await request('/mcp', json(init, { ...h, origin: 'https://unrelated.example' }), 403)
+  const read = await invoke('read', {
+    path: 'probe.txt',
+    workspace_id: root.structuredContent.workspace_id
+  })
+  assert(JSON.stringify(read).includes('GEMINIPRO_SAMPLE_OK'))
+  if (mode !== 'read') {
+    const result = await invoke('write', {
+      path: 'check.txt',
+      content: 'ok',
+      workspace_id: root.structuredContent.workspace_id
+    })
+    assert(!result.isError)
+    assert.equal(readFileSync(tmp + '/projects/check.txt', 'utf8').trim(), 'ok')
+  }
+  const first = tools.find(
+    (t) =>
+      !t.inputSchema.required?.length &&
+      /^(server_config|pwd|list_projects|list_roots|list_workspaces|status|workspace_info|list_directory|list_files)$/.test(
+        t.name
+      )
+  )
+  assert(first)
+  if (first) {
+    const result = await call(rpc('tools/call', { name: first.name, arguments: {} }))
+    assert(!result.isError)
+    console.log('PASS', first.name)
+  }
+  const storage = openStore(pathToFileURL(tmp + '/state/'), 18787)
+  if (mode === 'edit') storage.bind('changed policy')
+  else storage.revokeAll()
+  await request('/mcp', json(init, h), 401)
+  console.log('PASS two hard restarts, refresh rotation, storage permissions, revocation')
+} finally {
+  child.kill()
+  rmSync(tmp, { recursive: true, force: true })
+}
