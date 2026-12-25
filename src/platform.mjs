@@ -27,13 +27,13 @@ export function checkState(path, created) {
     $p=$env:GEMINIPRO_ACL_PATH
     $me=[Security.Principal.WindowsIdentity]::GetCurrent().User
     if($env:GEMINIPRO_ACL_NEW -eq '1'){
-      $acl=Get-Acl -LiteralPath $p
+      $acl=[IO.Directory]::GetAccessControl($p)
       $acl.SetAccessRuleProtection($true,$false)
       $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($me,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
-      Set-Acl -LiteralPath $p -AclObject $acl
+      [IO.Directory]::SetAccessControl($p,$acl)
     }
     $allowed=@($me.Value,'S-1-5-18','S-1-5-32-544')
-    foreach($rule in (Get-Acl -LiteralPath $p).GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){
+    foreach($rule in [IO.Directory]::GetAccessControl($p).GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){
       if($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin $allowed){exit 2}
     }
   `
@@ -42,10 +42,13 @@ export function checkState(path, created) {
     timeout: 15000,
     env: { ...process.env, GEMINIPRO_ACL_PATH: path, GEMINIPRO_ACL_NEW: created ? '1' : '0' }
   })
-  if (result.status !== 0)
-    throw Error(
-      'Cannot verify private Windows ACL for STATE_DIR. Use a new dedicated NTFS directory in your user profile.'
-    )
+  if (result.status === 2)
+    throw Error('STATE_DIR grants access to other users. Use a new private NTFS directory.')
+  if (result.status !== 0) {
+    const reason =
+      result.error?.code || result.stderr.toString().trim().split('\n')[0] || result.status
+    throw Error('Cannot verify private Windows ACL for STATE_DIR. ' + reason)
+  }
 }
 
 export function desktopCommands(platform = process.platform, wsl = process.env.WSL_DISTRO_NAME) {
