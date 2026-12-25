@@ -18,5 +18,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run test:install
-      - run: npx playwright install --with-deps --only-shell chromium
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps --only-shell chromium
+      - if: runner.os != 'Linux'
+        run: npx playwright install --only-shell chromium
       - run: npm run test:browser
