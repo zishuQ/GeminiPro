@@ -1,4 +1,5 @@
-import { origin, warning } from './settings.mjs'
+import { codeCommand, configFile } from './config-file.mjs'
+import { origin, warning, access } from './settings.mjs'
 import { spawnSync } from 'node:child_process'
 import { emitKeypressEvents } from 'node:readline'
 const tty = process.stdin.isTTY && process.stdout.isTTY
@@ -26,8 +27,7 @@ export function terminal(config, auth) {
   const workspace = ['Workspace', config.defaultRoot]
   const list = ['Projects', projects.join(', ') || '(none)']
   const transcript = ['Bash transcript', config.bashTranscript]
-  const flags =
-    'tools=' + config.toolMode + '  write=' + config.writeMode + '  bash=' + config.bashMode
+  const flags = 'access=' + access + '  write=' + config.writeMode + '  bash=' + config.bashMode
   const status = () =>
     console.log(
       '  OAuth      ' + (auth.linked() ? '令牌已签发，刷新授权有效' : '尚未签发有效刷新令牌')
@@ -36,6 +36,7 @@ export function terminal(config, auth) {
     console.log('Keys: Enter open | c copy URL | u show URL | o status | h help | q quit')
   box('GeminiPro settings', [
     workspace,
+    ['Config', configFile],
     ['Tunnel', 'none (external HTTPS)'],
     ['Port', config.port],
     ['Mode', 'agent'],
@@ -73,7 +74,9 @@ export function terminal(config, auth) {
     if (!tty) return
     console.log('  Owner PIN  ' + paint(1, pin) + '  (本机一次性授权码)')
     console.log(
-      '\nNext: 已关联可直接使用。首次关联按 Enter 打开 Gemini，当前授权码可用 npm run code 查看。'
+      '\nNext: 已关联可直接使用。首次关联按 Enter 打开 Gemini，当前授权码可用 ' +
+        codeCommand +
+        ' 查看。'
     )
     console.log('' + warning + '仅批准你本人发起的连接。')
     keys()

@@ -23,7 +23,7 @@ writeFileSync(tmp + '/linked/sample.md', 'LINK_OK')
 writeFileSync(tmp + '/projects/probe.txt', 'GEMINIPRO_SAMPLE_OK')
 let child
 async function start() {
-  child = spawn(process.execPath, [process.cwd() + '/src/cli.mjs'], {
+  child = spawn(process.execPath, [process.env.TEST_CLI || process.cwd() + '/src/cli.mjs'], {
     cwd: tmp,
     env: {
       ...process.env,

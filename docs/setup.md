@@ -1,5 +1,35 @@
 # 配置与排障
 
+## 安装选项
+
+**命令行版**使用 GitHub Release 中的预构建包。按 [README](../README.md) 安装后，可从任意目录运行 `geminipro`。升级时用新版安装命令覆盖同名包即可，用户配置与授权保存在安装目录之外。使用 `npm uninstall -g geminipro` 卸载程序前，先停止服务并撤销授权。
+
+**源码版**适合需要修改代码或本地测试的人。先安装 Node.js 24 和 Git。
+
+```bash
+git clone https://github.com/zishuQ/GeminiPro.git
+cd GeminiPro
+npm ci --ignore-scripts
+npm run build
+cp .env.example .env
+```
+
+用自己的 HTTPS 地址替换 `.env` 里的示例域名，执行 `npm start`。管理命令分别为 `npm run status`、`npm run code`、`npm run revoke`。没有公网域名时也可以直接运行 `npm test`。
+
+**从 0.1.0 升级**时，旧版源码目录里的 `.env` 仍然有效。改用全局命令前先停止旧进程，用 `geminipro init` 创建用户配置，并核对两个文件中的域名、端口、目录和权限。如果希望复用授权，请保持原配置与链接目标一致。使用 `type -a geminipro` 检查是否有同名旧脚本排在 npm 命令前面。
+
+### 配置参考
+
+命令行版读取 `~/.config/geminipro/config.env`。源码版优先读取仓库根目录下的 `.env`。程序不会自动读取当前工作项目的 `.env`。
+
+```dotenv
+PUBLIC_ORIGIN=https://mcp.your-domain.com
+PORT=8787
+PROJECTS_DIR=~/geminipro-projects
+STATE_DIR=~/.local/state/geminipro
+ACCESS=read
+```
+
 ## 公网入口
 
 推荐用独立子域名，例如 `mcp.example.com`。为它配置可信 HTTPS 证书，保留请求方法、请求体、Origin、Authorization、WWW-Authenticate 和响应状态码。关闭缓存，避免在 OAuth 接口前插入额外的网页登录或验证码。不要把端口绑定到所有网卡。
@@ -33,12 +63,12 @@ curl -i "$origin/mcp"
 | --- | --- |
 | 没有创建自定义应用入口 | 先核对 [Google 的账号和地区要求](https://support.google.com/gemini/answer/17209137?hl=en) |
 | Cloudflare 1033 | 检查隧道连接、网络和 DNS。使用 TUN 时先检查隧道日志，切换网络后可重启隧道进程再测试 |
-| 端口占用 | 停掉旧实例，或同时调整 .env 的 PORT 和代理目标 |
+| 端口占用 | 停掉旧实例，或同时调整配置文件的 PORT 和代理目标 |
 | 表单提示请求过期 | 待确认请求仅在内存保留 5 分钟，服务重启或重复提交也会失效。请重新从 Gemini 发起 |
 | 来源不匹配 | 核对 PUBLIC_ORIGIN、浏览器地址和代理是否保留 Origin。请保留来源校验 |
-| 已关联但看不到文件 | 查看 npm run status 输出的根目录和软链接目标，显式传入 open_workspace 返回的 workspace_id |
+| 已关联但看不到文件 | 查看 geminipro status 输出的根目录和软链接目标，显式传入 open_workspace 返回的 workspace_id |
 | 重复确认 | 在 Gemini 关联应用中打开 GeminiPro，逐项检查操作权限。[Google 权限说明](https://support.google.com/gemini/answer/18766567?hl=zh-Hans) |
-| 需要停用 | 先停止服务，再运行 npm run revoke，并在 Gemini 中断开连接。长期停用时同时移除公网路由 |
+| 需要停用 | 先停止服务，再运行 geminipro revoke，并在 Gemini 中断开连接。长期停用时同时移除公网路由 |
 
 所有配置键都支持带 `GEMINIPRO_` 前缀的环境变量覆盖，例如 `GEMINIPRO_PORT=9000`。请在运行管理命令时使用同样的配置。使用专用状态目录，权限为 700。更换端口或状态目录会使用另一份数据库，请先在旧配置下撤销不再需要的授权。
 
@@ -49,6 +79,7 @@ curl -i "$origin/mcp"
 ```bash
 npm ci --ignore-scripts
 npm test
+npm run test:install
 npx playwright install --only-shell chromium
 npm run test:browser
 npm audit
@@ -57,3 +88,7 @@ npm audit
 已有 Chromium 可通过 CHROMIUM_PATH 指定可执行文件。浏览器测试使用真实表单和模拟的 Google 端点，不会登录个人账号。正式关联需要自行提供 HTTPS 域名和可用的 Gemini 账号。
 
 [scripts/build.mjs](../scripts/build.mjs) 只处理 npm 安装的 codexpro 0.30.2，在 .runtime 下生成适配后的服务器。构建会校验上游版本和补丁位置，不改全局安装。package.json 覆盖上游的 minimatch 和 zod 版本，构建适配 Zod 4 的记录类型。升级时检查补丁、工具可见性与 OAuth 测试，避免直接编辑生成物。
+
+### 发布包
+
+运行 `npm pack` 生成 npm 安装包，`npm run test:install` 在临时目录中验证全局命令、初始化及三档工具权限。维护者推送与 package.json 版本一致的 `vX.Y.Z` 标签后，GitHub Actions 会构建、验证并在 GitHub Releases 发布 `geminipro.tgz` 和 `SHA256SUMS`。这个工作流不会发布到 npm 注册表。

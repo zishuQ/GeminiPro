@@ -1,22 +1,30 @@
 # GeminiPro
 
-Connect Gemini Web to local projects through a self-hosted Streamable HTTP MCP server. Linux and WSL, Node.js 24, single-user deployment. This independent community project builds on [CodexPro](https://github.com/rebel0789/codexpro) 0.30.2 under the [MIT license](../LICENSE).
+[中文](../README.md) · [Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.2.0) · [MIT](../LICENSE)
 
-Tool results are shared with Gemini. Start with disposable sample files. Do not expose secrets or your whole home directory. The default `read` mode offers ten tools. `edit` adds writes and patches. `full` enables 28 tools including unrestricted shell commands with the permissions of the local account. Use an isolated environment for full access.
+Use Gemini Web to browse local projects, inspect Git diffs and optionally edit files or run Bash. This self-hosted MCP connector runs on Linux and Windows WSL with Node.js 24+. It is an independent community project based on [CodexPro](https://github.com/rebel0789/codexpro) 0.30.2.
+
+## Quick start
+
+Use your own public HTTPS hostname. Route **all paths** to `http://127.0.0.1:8787` through a tunnel or reverse proxy. Gemini needs the OAuth endpoints as well as `/mcp`.
 
 ```bash
-git clone https://github.com/zishuQ/GeminiPro.git
-cd GeminiPro
-npm ci --ignore-scripts
-npm run build
-cp .env.example .env
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.2.0/geminipro.tgz
+geminipro init
 mkdir -p ~/geminipro-projects/demo
-printf 'Hello from my local workspace!\n' > ~/geminipro-projects/demo/hello.txt
+date -u > ~/geminipro-projects/demo/hello.txt
+cat ~/geminipro-projects/demo/hello.txt
+geminipro start
 ```
 
-1. Set PUBLIC_ORIGIN in .env to your own public HTTPS origin, without /mcp. Route all paths of that hostname to http://127.0.0.1:8787 using a tunnel or reverse proxy. Keep the OAuth endpoints accessible.
-2. Run `npm start`. In [Gemini Connected Apps](https://gemini.google.com/customize/connectors), add the printed Server URL ending in /mcp. Leave client credentials blank for dynamic registration.
-3. Verify the hostname and permissions. Enter the Owner PIN on your hosted consent page. Never paste it in chat. Complete linking in Gemini and ask @GeminiPro to read demo/hello.txt.
-4. To add a project, make a top-level symlink to its directory under PROJECTS_DIR, then restart. Changes to the origin, access mode, root or linked project targets require relinking. Normal restarts retain valid grants. The access token lasts one hour and the rotating refresh token expires after 90 days without renewal.
+1. At the init prompt, enter your HTTPS origin without `/mcp`. This creates `~/.config/geminipro/config.env`.
+2. In [Gemini Connected Apps](https://gemini.google.com/customize/connectors), add the printed Server URL **including** `/mcp`. Leave the client ID and secret blank for dynamic registration.
+3. Verify the hostname and permissions. Enter the terminal's Owner PIN only on your hosted approval page. Complete linking, then ask **@GeminiPro** to read `demo/hello.txt`. Compare the response with the timestamp in the terminal.
 
-Run `npm run status` to check local authorization, `npm run code` to display the current PIN in a terminal and `npm run revoke` to invalidate local grants. Keep STATE_DIR private and outside the workspace. Run `npm test` for isolated integration tests. See [Chinese setup guide](setup.md) for troubleshooting and test details.
+## Access and lifecycle
+
+Tool results are sent to Gemini. Start with sample files. Never expose credentials or your home directory. The default `ACCESS=read` offers ten tools. `edit` adds writes and patches. `full` enables 28 tools including unrestricted commands as the local OS user. Use an isolated account or container for full access.
+
+To add a project, make a top-level symlink to its directory under PROJECTS_DIR and restart. Changes to the origin, access mode, root or linked project targets require relinking. Normal restarts retain valid grants. Access tokens last one hour. Rotating refresh tokens expire after 90 days of inactivity.
+
+Use `geminipro status` to check local authorization, `geminipro code` to display the current PIN in a terminal and `geminipro revoke` to invalidate local grants. Keep STATE_DIR private and outside the workspace. See the [source setup and testing guide](setup.md) for development instructions.

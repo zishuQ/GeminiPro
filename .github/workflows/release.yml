@@ -1,0 +1,65 @@
+name: GitHub release
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Pack and verify the installable archive
+        run: |
+          archive=$(npm pack --silent)
+          mv "$archive" geminipro.tgz
+          npm run test:install -- "$PWD/geminipro.tgz"
+          sha256sum geminipro.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: |
+            geminipro.tgz
+            SHA256SUMS
+          if-no-files-found: error
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli
+      - name: Publish verified GitHub assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256SUMS
+          cat > notes.md <<EOF_NOTES
+          在 Linux 或 Windows WSL 中使用 Node.js 24+ 和 npm 安装，无需克隆仓库或手动构建。
+
+          \`\`\`bash
+          npm install -g https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/geminipro.tgz
+          geminipro init
+          geminipro start
+          \`\`\`
+
+          使用自己的 HTTPS 域名，转发全部路径到本机。默认只读，工具返回的数据会发送给 Gemini。完整 Bash 拥有当前用户的系统权限。
+
+          [中文指南](https://github.com/$GH_REPO/tree/$GITHUB_REF_NAME#快速开始) · [English](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/README.en.md) · [安全说明](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/SECURITY.md)
+          EOF_NOTES
+          gh release create "$GITHUB_REF_NAME" geminipro.tgz SHA256SUMS --verify-tag --title "GeminiPro $GITHUB_REF_NAME" --notes-file notes.md

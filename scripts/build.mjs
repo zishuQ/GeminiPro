@@ -1,11 +1,13 @@
 // Build from the pinned MIT release. Never edit the user's global CodexPro install.
-import { cpSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const upstream = 'node_modules/codexpro'
 const pkg = JSON.parse(readFileSync(upstream + '/package.json'))
 if (pkg.version !== '0.30.2') throw Error('Unexpected CodexPro version. Run npm ci.')
 mkdirSync('.runtime', { recursive: true })
+// Stale generated files must not enter the release archive.
+rmSync('.runtime/dist', { force: true, recursive: true })
 cpSync(upstream + '/dist', '.runtime/dist', {
   recursive: true,
   filter: (f) =>

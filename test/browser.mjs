@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const tmp = mkdtempSync('/tmp/gemini-browser-')
 const base = 'http://127.0.0.1:18789',
   origin = 'https://mcp.example.test'
-const child = spawn(process.execPath, [process.cwd() + '/src/cli.mjs'], {
+const child = spawn(process.execPath, [process.env.TEST_CLI || process.cwd() + '/src/cli.mjs'], {
   cwd: tmp,
   env: {
     ...process.env,

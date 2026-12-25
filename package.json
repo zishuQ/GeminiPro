@@ -1,7 +1,7 @@
 {
-  "name": "geminipro-local-mcp",
+  "name": "geminipro",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Connect Gemini Web to local projects with OAuth and a read-only default.",
   "license": "MIT",
@@ -16,14 +16,20 @@
     "status": "node src/cli.mjs status",
     "revoke": "node src/cli.mjs revoke",
     "test": "npm run build && node test/e2e.mjs && node test/e2e.mjs edit && node test/e2e.mjs full",
-    "test:browser": "node test/browser.mjs"
+    "test:browser": "node test/browser.mjs",
+    "prepack": "npm run build",
+    "test:install": "bash test/install.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "codexpro": "0.30.2",
-    "express": "^5.3.0"
+    "chardet": "2.2.2",
+    "express": "^5.3.0",
+    "iconv-lite": "0.7.3",
+    "minimatch": "11.0.23",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "codexpro": "0.30.2",
     "playwright": "^1.58.0",
     "prettier": "^3.6.0"
   },
@@ -32,5 +38,27 @@
       "zod": "4.6.7",
       "minimatch": "11.0.23"
     }
-  }
+  },
+  "bin": {
+    "geminipro": "src/cli.mjs"
+  },
+  "files": [
+    "src/*.mjs",
+    ".runtime/dist/**/*.js",
+    ".runtime/LICENSE",
+    ".runtime/package.json",
+    "SECURITY.md",
+    "docs/README.en.md",
+    "docs/setup.md",
+    "docs/mark.svg",
+    "docs/approval.png"
+  ],
+  "homepage": "https://github.com/zishuQ/GeminiPro#readme",
+  "keywords": [
+    "gemini",
+    "mcp",
+    "oauth",
+    "wsl",
+    "local-development"
+  ]
 }

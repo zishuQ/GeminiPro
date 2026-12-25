@@ -1,3 +1,4 @@
+import { codeCommand } from './config-file.mjs'
 import { origin, warning } from './settings.mjs'
 import { randomBytes } from 'node:crypto'
 const escape = (s) =>
@@ -48,8 +49,8 @@ ${
 <p>${escape(warning)}仅批准你刚刚发起的连接。</p>
 <form action="/approve" method="post">
 <input type=hidden name=nonce value="${escape(nonce)}">
-<div class=row>在项目目录终端运行以下命令</div>
-<div class=cmd><code id=cmd>npm run code</code><button type=button id=copy>复制命令</button></div>
+<div class=row>在本机终端运行以下命令</div>
+<div class=cmd><code id=cmd>${codeCommand}</code><button type=button id=copy>复制命令</button></div>
 <label for=pin class=row>本机一次性授权码</label>
 <input id=pin name=pin type=password autocomplete=off required maxlength=18 placeholder="粘贴终端输出的 18 位授权码">
 ${error ? '<p class=alert role=alert>' + escape(error) + '</p>' : ''}

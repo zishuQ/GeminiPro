@@ -4,21 +4,10 @@ import { homedir } from 'node:os'
 import { resolve, sep, delimiter } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const file = new URL('../.env', import.meta.url)
+import { configFile as file, parseOrigin } from './config-file.mjs'
 const local = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {}
 const setting = (name, def) => process.env['GEMINIPRO_' + name] ?? local[name] ?? def
-const address = setting('PUBLIC_ORIGIN', '')
-if (!URL.canParse(address)) throw Error('Copy .env.example to .env and set PUBLIC_ORIGIN')
-const site = new URL(address)
-if (
-  site.protocol !== 'https:' ||
-  site.hostname === 'mcp.example.com' ||
-  ![site.origin, site.origin + '/'].includes(address)
-)
-  throw Error(
-    'PUBLIC_ORIGIN must be your HTTPS origin without credentials, path, query or fragment'
-  )
-export const origin = site.origin
+export const origin = parseOrigin(setting('PUBLIC_ORIGIN', ''))
 export const port = Number(setting('PORT', 8787))
 export const access = setting('ACCESS', 'read')
 if (
