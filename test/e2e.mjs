@@ -33,6 +33,7 @@ git('add', '--', 'sample.md')
 writeFileSync(tmp + '/linked/sample.md', 'LINK_OK\n')
 writeFileSync(tmp + '/projects/probe.txt', 'GEMINIPRO_SAMPLE_OK')
 let child
+let stderr = ''
 async function start() {
   child = spawn(process.execPath, [process.env.TEST_CLI || process.cwd() + '/src/cli.mjs'], {
     cwd: tmp,
@@ -49,9 +50,10 @@ async function start() {
       CODEXPRO_HTTP_TOKEN: secret
     }
   })
-  child.stderr.on('data', (b) =>
+  child.stderr.on('data', (b) => {
+    stderr += b.toString()
     console.error(b.toString().replaceAll(secret, '***').slice(0, 200))
-  )
+  })
   for (let i = 0; i < 400; i++) {
     if (child.exitCode !== null) throw Error('startup')
     try {
@@ -100,6 +102,17 @@ try {
     'oauth-authorization-server'
   ])
     await request('/.well-known/' + p)
+  // Each SDK limiter checks forwarding headers on its first request.
+  const forwarded = (n) => json({}, { 'X-Forwarded-For': '192.0.2.' + n })
+  for (const [path, limit] of [
+    ['/register', 20],
+    ['/authorize', 100],
+    ['/token', 50]
+  ]) {
+    const r = await request(path, forwarded(1), 400)
+    assert.equal(r.headers.get('ratelimit-limit'), String(limit))
+    assert.equal(r.headers.get('ratelimit-remaining'), String(limit - 1))
+  }
   const redirect_uri = 'https://oauth-redirect.googleusercontent.com/r/test'
   const register = (u) => json({ redirect_uris: [u], token_endpoint_auth_method: 'none' })
   await request('/register', register('https://example.com/r/test'), 400)
@@ -122,6 +135,14 @@ try {
     await request('/register', registerMany([...extra, ...production]), 201)
   ).json()
   assert.deepEqual(redirect_uris, production)
+  const remaining = Number(
+    (await request('/register', forwarded(2), 400)).headers.get('ratelimit-remaining')
+  )
+  assert(remaining > 0 && remaining < 19)
+  for (let i = 0; i < remaining; i++) await request('/register', forwarded(i + 3), 400)
+  await request('/register', forwarded(100), 429)
+  assert.doesNotMatch(stderr, /ERR_ERL_/)
+  console.log('PASS independent OAuth limits and forwarded requests')
   const code_verifier = randomBytes(40).toString('base64url')
   const code_challenge = createHash('sha256').update(code_verifier).digest('base64url')
   const authorize = (uri) =>

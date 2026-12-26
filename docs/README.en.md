@@ -11,13 +11,13 @@ Review uncommitted changes in Gemini Web. GeminiPro runs a self-hosted MCP serve
 Check [Google's custom app eligibility requirements](https://support.google.com/gemini/answer/17209137?hl=en) and open [Connected Apps](https://gemini.google.com/customize/connectors) first. You need the option to add a custom app, Node.js 24+ and npm. Install Git for diffs and Git Bash for shell commands on native Windows.
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.2/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.3/geminipro.tgz
 geminipro --version
 ```
 
 Use `npm.cmd` and `geminipro.cmd` in PowerShell if script execution is restricted. The command installs the prebuilt GitHub Release archive.
 
-> **v0.4.2 fixes automatic registration** when Gemini supplies both production and test callbacks. If registration failed on an earlier version, [upgrade](#upgrade-an-existing-connection) and retry with the OAuth client ID and secret blank. For Quick, use the URL from the current session. Keep existing connections on stable domains.
+> **v0.4.3** keeps separate OAuth rate limits per endpoint across all clients of a single instance. Forwarding headers do not affect the counters. The startup check retries transient network failures for up to 60 seconds. Keep existing stable-domain connections when [upgrading](#upgrade-an-existing-connection).
 
 ## Connect your machine
 

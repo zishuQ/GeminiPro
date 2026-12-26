@@ -130,9 +130,14 @@ export function install(app, port) {
     if (req.path === '/.well-known/oauth-protected-resource') req.url = req.path + '/mcp'
     next()
   })
+  // Single-user loopback service. Keep the SDK's separate, instance-wide quotas
+  // for each endpoint even when a proxy or local caller sends forwarding headers.
+  const rateLimit = { keyGenerator: () => 'instance' }
   app.use(
     mcpAuthRouter({
-      clientRegistrationOptions: { clientSecretExpirySeconds: 0 },
+      authorizationOptions: { rateLimit },
+      tokenOptions: { rateLimit },
+      clientRegistrationOptions: { clientSecretExpirySeconds: 0, rateLimit },
       issuerUrl: new URL(origin),
       resourceServerUrl: new URL(resource),
       provider,

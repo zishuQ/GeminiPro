@@ -36,13 +36,13 @@ GeminiPro 是运行在你电脑上的 **MCP 服务**，通过公网 HTTPS 和 OA
 Windows、macOS、Linux 和 WSL 均可使用。准备 [Node.js 24+](https://nodejs.org/) 和 npm。查看 Git 差异需安装 Git，Windows 原生执行 Bash 需安装 [Git for Windows](https://gitforwindows.org/)。
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.2/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.3/geminipro.tgz
 geminipro --version
 ```
 
-应输出 `0.4.2`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.4.2) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
+应输出 `0.4.3`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.4.3) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
 
-> **v0.4.2 修复了首次关联时的自动注册失败。** 如果旧版提示「未能自动向此服务器注册」，请[升级](#保留原有关联升级)后从 Gemini 重新发起连接，OAuth 客户端 ID 和密钥仍留空。使用 Quick 时请复制本次启动的新地址。已关联的固定域名用户无需删除原应用。
+> **v0.4.3** 改进了反向代理下的 OAuth 限流和公网检查。新建隧道时若遇到短暂断连，启动检查会自动重试，最多等待 60 秒。看到 `OK Public HTTPS` 就可以继续关联。已有固定域名的用户可[保留原有关联升级](#保留原有关联升级)。
 
 ### 2. 选择公网入口
 
