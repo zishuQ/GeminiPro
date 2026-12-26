@@ -127,7 +127,11 @@ async function main() {
     command = 'setup'
   if (command === 'setup') {
     const saved = await wizard(readProfile(false), args)
-    if (!saved) return
+    if (!saved) {
+      // No server or keyboard shortcuts will take over the terminal on cancellation.
+      process.stdin.unref?.()
+      return
+    }
     console.log(
       (args['no-start'] ? '尚未启动。启动命令' : '下次启动') + '  ' + cliCommand + ' start'
     )

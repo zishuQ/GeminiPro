@@ -262,8 +262,10 @@ export async function wizard(p, args) {
     if (
       rl &&
       !/^(y|yes)$/i.test(await ask(args['no-start'] ? '保存配置？' : '保存配置并启动？', 'N'))
-    )
+    ) {
+      console.log('已取消，未保存配置或启动服务。')
       return false
+    }
     save(patch)
     return next
   } finally {

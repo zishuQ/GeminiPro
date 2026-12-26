@@ -1,13 +1,22 @@
 """Exercise the first-run readline to raw-key transition on a real Unix PTY."""
+import fcntl
 import os
 from pathlib import Path
 import pty
 import select
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
+import termios
 import time
+
+
+def terminal():
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 110, 0, 0))
+    return master, slave
 
 
 def expect(fd, buffer, prompt):
@@ -34,7 +43,7 @@ def exercise(home):
         sock.bind(("127.0.0.1", 0))
         port = str(sock.getsockname()[1])
     # A bare invocation with no profile must ask before saving or launching.
-    master, slave = pty.openpty()
+    master, slave = terminal()
     first = subprocess.Popen([node, cli], cwd=home, env=env, stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
     try:
@@ -42,7 +51,9 @@ def exercise(home):
         for hint, value in [("连接方式", "1"), ("主工作目录", ""), ("本地端口", port),
                             ("权限 read", "read"), ("保存配置并启动", "n")]:
             buffer = expect(master, buffer, hint)
+            buffer = expect(master, buffer, " > ")
             os.write(master, (value + "\r").encode())
+        expect(master, buffer, "已取消，未保存配置或启动服务。")
         assert first.wait(timeout=10) == 0
         assert not (home / "settings.env").exists()
     finally:
@@ -57,7 +68,7 @@ def exercise(home):
         f"console.log('{url} |')\n"
         "setTimeout(() => process.exit(1), 45000)\n"
     )
-    master, slave = pty.openpty()
+    master, slave = terminal()
     app = subprocess.Popen(
         [node, cli, "setup", "--cloudflared", node, "--no-public-check"],
         env=env, cwd=home, stdin=slave, stdout=slave, stderr=slave,
@@ -73,6 +84,7 @@ def exercise(home):
             ("保存配置并启动", "y"),
         ]:
             buffer = expect(master, buffer, hint)
+            buffer = expect(master, buffer, " > ")
             os.write(master, (value + "\r").encode())
         for hint in ["下次启动", " doctor", "OK cloudflared", "GeminiPro ready", "Owner PIN", "q quit"]:
             buffer = expect(master, buffer, hint)
