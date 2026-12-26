@@ -90,6 +90,11 @@ export function apply(p, args) {
       name === 'tailscale'
     )
       value = resolve(expand(value))
+    if (
+      (name.endsWith('-file') || name.endsWith('-config')) &&
+      !statSync(value, { throwIfNoEntry: false })?.isFile()
+    )
+      throw Error('--' + name + ' 需要已有文件的路径。请勿输入密钥内容。')
     if (name === 'tunnel')
       value =
         { stable: 'cloudflare-named', quick: 'cloudflare', local: 'none', external: 'none' }[

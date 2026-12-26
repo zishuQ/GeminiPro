@@ -92,7 +92,8 @@ try {
   )
   assert.throws(() => tunnelArgs({ ...p, CLOUDFLARE_TOKEN_FILE: join(home, 'missing') }))
   const token = join(home, 'token')
-  writeFileSync(token, 'private')
+  const contents = crypto.randomUUID()
+  writeFileSync(token, contents)
   assert.deepEqual(tunnelArgs({ ...p, CLOUDFLARE_TOKEN_FILE: token }), [
     'tunnel',
     'run',
@@ -171,7 +172,8 @@ try {
   assert.match(output, /隧道进程已退出/)
   run('setup', '--yes', '--stable', '--url', local, '--cloudflare-token-file', token, '--no-start')
   assert.equal(saved().TUNNEL, 'cloudflare-named')
-  assert(!readFileSync(config, 'utf8').includes('private'))
+  assert.equal(saved().CLOUDFLARE_TOKEN_FILE, token)
+  assert(!readFileSync(config, 'utf8').includes(contents))
   run('setup', '--yes', '--tunnel', 'none', '--no-start')
   assert.equal(saved().PUBLIC_ORIGIN, local)
   assert.match(run('status'), /Tunnel: none/)

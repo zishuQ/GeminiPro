@@ -11,7 +11,7 @@ if (override && !isAbsolute(override))
   throw Error('GEMINIPRO_CONFIG_FILE requires an absolute path')
 export const configFile = override || (existsSync(repoEnv) ? repoEnv : userEnv)
 export const codeCommand = existsSync(new URL('../scripts/build.mjs', import.meta.url))
-  ? 'npm run code'
+  ? 'npm run code --'
   : 'geminipro code'
 
 export function parseOrigin(input) {
