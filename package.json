@@ -51,7 +51,8 @@
     "docs/README.en.md",
     "docs/setup.md",
     "docs/mark.svg",
-    "docs/approval.png"
+    "docs/approval.png",
+    "docs/images/*.jpg"
   ],
   "homepage": "https://github.com/zishuQ/GeminiPro#readme",
   "keywords": [

@@ -43,19 +43,43 @@ ACCESS=read
 
 推荐用独立子域名，例如 `mcp.example.com`。为它配置可信 HTTPS 证书，保留请求方法、请求体、Origin、Authorization、WWW-Authenticate 和响应状态码。关闭缓存，避免在 OAuth 接口前插入额外的网页登录或验证码。不要把端口绑定到所有网卡。
 
-使用 Cloudflare 时，按[官方隧道指南](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/)在运行 GeminiPro 的机器上安装并连接 cloudflared。在隧道中添加公开应用路由，主机名填你的子域名，服务类型选 HTTP，目标填 `127.0.0.1:8787`，路径留空。WSL 用户可以将两个进程都运行在同一 WSL 发行版。
+### 临时测试
 
-在另一个终端执行下列命令。把示例地址换成你的域名。Windows 用户可在 Git Bash 中执行，或在 PowerShell 中使用 `$origin = "https://mcp.example.com"` 并将 `curl` 换成 `curl.exe`。
+从 [Cloudflare 下载页](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)安装 cloudflared，确认 `cloudflared --version` 能输出版本。以下命令启动 [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)，无需自己的域名。
 
 ```bash
-origin=https://mcp.example.com
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+复制终端中生成的 HTTPS 地址，在另一个终端运行 `geminipro init` 并粘贴。保持隧道进程在线，再运行 `geminipro start`。临时地址公开可达，应使用只读测试目录。测试结束后关闭两个进程。
+
+临时隧道重开后如果地址改变，先停止 GeminiPro，修改配置文件中的 `PUBLIC_ORIGIN`，再启动并在 Gemini 更新服务器网址、重新关联。重复执行 `init` 会保留原配置。长期使用建议改用固定域名。
+
+### 固定域名
+
+以 [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) 为例，先将域名接入 Cloudflare。以下名称以英文控制台为例。
+
+1. 进入 Cloudflare 控制台的 **Networking → Tunnels**，点击 **Create a tunnel**，填写隧道名称，例如 `geminipro`。已有隧道可跳到第 3 步。
+2. 选择本机操作系统，按控制台生成的命令安装并启动连接器，确认隧道在线。命令含私密令牌，切勿贴进聊天、Issue 或仓库。WSL 用户可将 cloudflared 与 GeminiPro 运行在同一发行版。
+3. 在隧道中打开 **Routes → Add route → Published application**。选择域名，子域填 `mcp`，**Path 留空**。Service URL 填 `http://127.0.0.1:8787`。若界面将协议和地址分开，选 HTTP，地址只填 `127.0.0.1:8787`。
+4. 保存后，将完整公网地址（例如 `https://mcp.example.org`）填入 `geminipro init`，启动服务。Gemini 表单使用终端里的完整 **Server URL**，示例为 `https://mcp.example.org/mcp`。示例域名请换成自己的。
+5. 使用自建代理时同样转发整站。保留 OAuth 发现、注册、授权、回调流程中的原始请求方法和标头，不要将所有请求重写到 `/mcp`。
+
+### 验证公网入口
+
+在另一个终端执行下列命令。把示例地址换成你的域名。Windows 用户可在 Git Bash 中执行，或在 PowerShell 中使用 `$origin = "https://mcp.example.org"` 并将 `curl` 换成 `curl.exe`。
+
+```bash
+origin=https://mcp.example.org
 curl -i http://127.0.0.1:8787/.well-known/oauth-protected-resource/mcp
 curl -i "$origin/.well-known/oauth-protected-resource/mcp"
 curl -i "$origin/.well-known/oauth-authorization-server"
 curl -i "$origin/mcp"
 ```
 
-前三项应返回 HTTP 200 和 JSON。最后一项未携带令牌，应返回 HTTP 401，并包含 `WWW-Authenticate`。这一步可以确认匿名调用被拒绝。
+前三项应返回 HTTP 200 和 JSON。最后一项未携带令牌，应返回 HTTP 401，并包含 `WWW-Authenticate`。这一步可以确认匿名调用被拒绝。若返回的是代理登录页或 HTML 验证码，请检查代理规则。公网发现文档中的 resource 必须等于实际 Server URL。
+
+[返回 README 继续网页授权](../README.md#在-gemini-中关联)
 
 ## 如何判断连接成功
 
@@ -72,10 +96,13 @@ curl -i "$origin/mcp"
 | --- | --- |
 | 没有创建自定义应用入口 | 先核对 [Google 的账号和地区要求](https://support.google.com/gemini/answer/17209137?hl=en) |
 | Cloudflare 1033 | 检查隧道连接、网络和 DNS。使用 TUN 时先检查隧道日志，切换网络后可重启隧道进程再测试 |
+| Gemini 连接时报 401 | 不带令牌直接访问 /mcp 返回 401 是预期行为。若关联一直失败，确认代理保留 WWW-Authenticate 和 Authorization，且发现文档指向当前域名 |
+| 授权页 403 | 从 Gemini 重新发起，核对 PUBLIC_ORIGIN 与地址栏域名，并确认代理保留 Origin。授权期间请勿重启服务 |
+| 隧道返回 502 | 先确认本机发现地址能返回 JSON，再检查隧道目标的协议、端口和所在系统。容器内的 127.0.0.1 指向容器自身 |
 | 端口占用 | 停掉旧实例，或同时调整配置文件的 PORT 和代理目标 |
 | 表单提示请求过期 | 待确认请求仅在内存保留 5 分钟，服务重启或重复提交也会失效。请重新从 Gemini 发起 |
 | 来源不匹配 | 核对 PUBLIC_ORIGIN、浏览器地址和代理是否保留 Origin。请保留来源校验 |
-| 已关联但看不到文件 | 查看 geminipro status 输出的根目录和软链接目标，显式传入 open_workspace 返回的 workspace_id |
+| 已关联但看不到文件 | 查看 geminipro status 输出的根目录和目录链接目标，显式传入 open_workspace 返回的 workspace_id |
 | 重复确认 | 在 Gemini 关联应用中打开 GeminiPro，逐项检查操作权限。[Google 权限说明](https://support.google.com/gemini/answer/18766567?hl=zh-Hans) |
 | 需要停用 | 先停止服务，再运行 geminipro revoke，并在 Gemini 中断开连接。长期停用时同时移除公网路由 |
 
