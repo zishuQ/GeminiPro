@@ -82,6 +82,8 @@ export function terminal(config, auth) {
     keys()
     emitKeypressEvents(process.stdin)
     process.stdin.setRawMode(true)
+    // Closing the setup readline interface pauses stdin before the first launch.
+    process.stdin.resume()
     const restore = () => process.stdin.setRawMode(false)
     process.once('exit', restore)
     process.stdin.on('keypress', (_, k = {}) => {

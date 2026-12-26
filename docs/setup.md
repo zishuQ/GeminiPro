@@ -180,7 +180,7 @@ npm run test:browser
 npm audit
 ```
 
-`npm run test:download` 在临时目录下载真实 cloudflared，检查校验和与可执行性。隧道生命周期使用模拟子进程，登录项测试写入临时目录。已有 Chromium 可通过 CHROMIUM_PATH 指定可执行文件。浏览器测试使用真实表单和模拟的 Google 端点，不会登录个人账号。正式关联需要自行提供 HTTPS 域名和可用的 Gemini 账号。
+`npm run test:download` 在临时目录下载真实 cloudflared，检查校验和与可执行性。隧道生命周期使用模拟子进程，登录项测试写入临时目录。Linux 和 macOS 可用 `python3 test/terminal.py` 在伪终端验证首次启动、快捷键和隧道退出。已有 Chromium 可通过 CHROMIUM_PATH 指定可执行文件。浏览器测试使用真实表单和模拟的 Google 端点，不会登录个人账号。正式关联需要自行提供 HTTPS 域名和可用的 Gemini 账号。
 
 [scripts/build.mjs](../scripts/build.mjs) 只处理 npm 安装的 codexpro 0.30.2，在 .runtime 下生成适配后的服务器。构建会校验上游版本和补丁位置，不改全局安装。package.json 覆盖上游的 minimatch 和 zod 版本，构建适配 Zod 4 的记录类型。升级时检查补丁、工具可见性与 OAuth 测试，避免直接编辑生成物。
 
