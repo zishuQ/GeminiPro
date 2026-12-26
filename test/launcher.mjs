@@ -149,14 +149,15 @@ try {
   assert(!existsSync(join(home, 'starts')))
   await new Promise((resolve) => owner.close(resolve))
   child = spawn(process.execPath, [cli, 'start', '--no-public-check'], { cwd: home, env })
-  done = once(child, 'exit')
+  done = once(child, 'close')
   let output = ''
   for (const stream of [child.stdout, child.stderr])
-    stream.on('data', (chunk) => {
+    stream.setEncoding('utf8').on('data', (chunk) => {
       output += chunk
     })
-  for (let i = 0; i < 450 && !output.includes('GeminiPro ready') && child.exitCode === null; i++)
+  for (let i = 0; i < 450 && !output.includes(url + '/mcp') && child.exitCode === null; i++)
     await delay(100)
+  assert(output.includes('GeminiPro ready'), output)
   assert(output.includes(url + '/mcp'), output)
   assert.equal(readFileSync(join(home, 'starts'), 'utf8'), JSON.stringify(['--url', base]))
   const info = await discover(port)
