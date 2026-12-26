@@ -103,24 +103,45 @@ try {
   const redirect_uri = 'https://oauth-redirect.googleusercontent.com/r/test'
   const register = (u) => json({ redirect_uris: [u], token_endpoint_auth_method: 'none' })
   await request('/register', register('https://example.com/r/test'), 400)
-  const { client_id } = await (await request('/register', register(redirect_uri), 201)).json()
+  const production = [redirect_uri, redirect_uri.replace('/r/', '/a/')]
+  const extra = ['sandbox', 'test'].flatMap((env) =>
+    production.map((url) => url.replace('redirect.', 'redirect-' + env + '.'))
+  )
+  const registerMany = (redirect_uris) =>
+    json({ redirect_uris, token_endpoint_auth_method: 'none' })
+  await request('/register', registerMany(extra), 400)
+  for (const uri of [
+    extra[0].replace('.com/', '.com.example.org/'),
+    extra[0].replace('/r/', '/r/../'),
+    extra[0] + '?extra=1',
+    'https://example.org/r/test'
+  ]) {
+    await request('/register', registerMany([...production, uri]), 400)
+  }
+  const { client_id, redirect_uris } = await (
+    await request('/register', registerMany([...extra, ...production]), 201)
+  ).json()
+  assert.deepEqual(redirect_uris, production)
   const code_verifier = randomBytes(40).toString('base64url')
   const code_challenge = createHash('sha256').update(code_verifier).digest('base64url')
-  const page = await (
-    await request(
-      '/authorize?' +
-        new URLSearchParams({
-          client_id,
-          redirect_uri,
-          resource,
-          code_challenge,
-          code_challenge_method: 'S256',
-          state: 'abc',
-          response_type: 'code',
-          scope: 'mcp'
-        })
-    )
-  ).text()
+  const authorize = (uri) =>
+    '/authorize?' +
+    new URLSearchParams({
+      client_id,
+      redirect_uri: uri,
+      resource,
+      code_challenge,
+      code_challenge_method: 'S256',
+      state: 'abc',
+      response_type: 'code',
+      scope: 'mcp'
+    })
+  for (const uri of [...extra, redirect_uri + '-unregistered']) {
+    const rejected = await request(authorize(uri), {}, 400)
+    assert.equal(rejected.headers.get('location'), null)
+  }
+  console.log('PASS mixed Google registration, production-only redirects')
+  const page = await (await request(authorize(redirect_uri))).text()
   const nonce = page.match(/name=nonce value="([^"]+)/)[1]
   for (const source of ['null', 'https://example.org']) {
     const blocked = await request(

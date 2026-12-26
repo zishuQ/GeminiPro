@@ -1,7 +1,7 @@
 {
   "name": "geminipro",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.4.2",
   "type": "module",
   "description": "Connect Gemini Web to local projects with OAuth and a read-only default.",
   "license": "MIT",

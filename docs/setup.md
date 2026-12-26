@@ -154,6 +154,7 @@ curl -i "$origin/mcp"
 | --- | --- |
 | 没有创建自定义应用入口 | 先核对 [Google 的账号和地区要求](https://support.google.com/gemini/answer/17209137?hl=en) |
 | Cloudflare 1033 | 检查隧道连接、网络和 DNS。使用 TUN 时保留 TUN，先对照本机和公网检查结果，再查看对应连接器的日志与路由 |
+| 未能自动向此服务器注册 | 用 `geminipro --version` 核对运行版本。v0.4.2 修复了 Gemini 同时提交正式和测试回调地址时的注册错误。升级后用当前 Server URL 重试，客户端 ID 和密钥留空。仍失败时检查代理是否允许 `POST /register` 直达服务 |
 | Gemini 连接时报 401 | 不带令牌直接访问 /mcp 返回 401 是预期行为。若关联一直失败，确认代理保留 WWW-Authenticate 和 Authorization，且发现文档指向当前域名 |
 | 授权页 403 | 从 Gemini 重新发起，核对 PUBLIC_ORIGIN 与地址栏域名，并确认代理保留 Origin。授权期间请勿重启服务 |
 | 隧道返回 502 | 先确认本机发现地址能返回 JSON，再检查隧道目标的协议、端口和所在系统。容器内的 127.0.0.1 指向容器自身 |

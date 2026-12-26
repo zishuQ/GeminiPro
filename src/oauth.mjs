@@ -14,6 +14,10 @@ import {
 const resource = origin + '/mcp'
 const random = () => randomBytes(32).toString('base64url')
 const allowed = /^https:\/\/oauth-redirect\.googleusercontent\.com\/[ra]\/[a-zA-Z0-9_.~/-]+$/
+// Gemini can send both production and non-production URLs in a single registration.
+// Omit only known Google test endpoints. Never store or authorize those callbacks.
+const auxiliary =
+  /^https:\/\/oauth-redirect-(?:sandbox|test)\.googleusercontent\.com\/[ra]\/[a-zA-Z0-9_.~/-]+$/
 export function install(app, port) {
   const store = openStore(dir, port)
   const pending = new Map(),
@@ -55,12 +59,15 @@ export function install(app, port) {
     clientsStore: {
       getClient: (id) => store.client(id),
       registerClient(c) {
+        const redirect_uris = c.redirect_uris.filter(
+          (u) => !(auxiliary.test(u) && new URL(u).href === u)
+        )
         if (
-          !c.redirect_uris.length ||
-          !c.redirect_uris.every((u) => allowed.test(u) && new URL(u).href === u)
+          !redirect_uris.length ||
+          !redirect_uris.every((u) => allowed.test(u) && new URL(u).href === u)
         )
           throw new InvalidClientMetadataError('Google callback required')
-        return store.register(c)
+        return store.register({ ...c, redirect_uris })
       }
     },
     authorize(client, p, res) {
