@@ -11,7 +11,7 @@ Review uncommitted changes in Gemini Web. GeminiPro runs a self-hosted MCP serve
 Check [Google's custom app eligibility requirements](https://support.google.com/gemini/answer/17209137?hl=en) and open [Connected Apps](https://gemini.google.com/customize/connectors) first. You need the option to add a custom app, Node.js 24+ and npm. Install Git for diffs and Git Bash for shell commands on native Windows.
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.0/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.1/geminipro.tgz
 geminipro --version
 ```
 
@@ -66,6 +66,8 @@ Create a text file with a unique line in the workspace. Ask Gemini to read it by
 ## Projects, permissions and updates
 
 Edit `~/.config/geminipro/config.env` to set `PROJECTS_DIR` to one dedicated project, such as `D:/work/my-project` or `~/work/my-project`. For several projects, run `geminipro settings set --project ~/work/web --project ~/work/api` or add top-level directory symlinks or Windows junctions. `--clear-projects` clears only the explicit list. Run `geminipro status` to check the targets. Changes to the public origin, access mode, workspace or linked targets require a restart and relinking. Normal restarts retain valid grants.
+
+Ask Gemini to call `list_workspaces` to see the default workspace and every available authorized project by name. `project_count` excludes the default, while `count` includes it. Duplicate links share one entry with aliases, and broken links are omitted. Pass `workspace_id` directly to `read`, `tree` or `search`, even when two projects have the same name.
 
 The default `ACCESS=read` exposes ten tools. `edit` adds writes and patches. `full` enables 28 tools including unrestricted commands as the local OS user. **Bash can access data outside the workspace.** Keep high-impact operations subject to confirmation in [Gemini's permissions](https://support.google.com/gemini/answer/18766567?hl=en). Tool results are sent to Gemini.
 

@@ -36,11 +36,11 @@ GeminiPro 是运行在你电脑上的 **MCP 服务**，通过公网 HTTPS 和 OA
 Windows、macOS、Linux 和 WSL 均可使用。准备 [Node.js 24+](https://nodejs.org/) 和 npm。查看 Git 差异需安装 Git，Windows 原生执行 Bash 需安装 [Git for Windows](https://gitforwindows.org/)。
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.0/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.1/geminipro.tgz
 geminipro --version
 ```
 
-应输出 `0.4.0`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.4.0) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
+应输出 `0.4.1`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.4.1) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
 
 ### 2. 选择公网入口
 
@@ -160,9 +160,12 @@ ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 
 运行 `geminipro status` 核对 Workspace 和 Projects，再执行 `geminipro start`。服务会加载工作目录和顶层非隐藏目录链接，跳过失效链接。**域名、访问模式、工作目录或实际项目列表改变后需要重新关联**。如果已经确定项目，首次授权前就配置好可以少关联一次。
 
+`list_workspaces` 直接返回主工作区和所有有效的授权项目，无需逐个打开。`project_count` 只统计额外项目，`count` 包含主工作区。同一项目的多个目录链接合并到 `aliases`，失效链接会跳过。项目同名时可按 `workspace_id` 区分。项目列表不展示绝对路径。
+
 | 场景 | 可以直接发给 Gemini 的指令 |
 | --- | --- |
-| 多项目切换 | 调用 list_workspaces，打开 my-project。后续操作都使用 open_workspace 返回的 workspace_id。 |
+| 列出可用项目 | 调用 `list_workspaces`，列出所有已授权的项目名和快捷方式，单独标明主工作区。 |
+| 多项目切换 | 从 `list_workspaces` 中找到 my-project，把对应的 `workspace_id` 传给 `tree` 和 `read`，只读查看 README。 |
 | 阅读代码 | 找出登录接口的入口、校验逻辑和对应测试，标明文件路径和行号。 |
 | 代码审查 | 分别检查暂存区和未暂存的 Git 差异，按影响程度列出风险和缺失的测试。先别改文件。 |
 | 局部修改 | 只修改指定函数，保留工作区的其他改动，完成后展示 diff。需要 edit 或 full。 |

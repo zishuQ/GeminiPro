@@ -160,7 +160,7 @@ curl -i "$origin/mcp"
 | 端口占用 | 停掉旧实例，或同时调整配置文件的 PORT 和代理目标 |
 | 表单提示请求过期 | 待确认请求仅在内存保留 5 分钟，服务重启或重复提交也会失效。请重新从 Gemini 发起 |
 | 来源不匹配 | 核对 PUBLIC_ORIGIN、浏览器地址和代理是否保留 Origin。请保留来源校验 |
-| 已关联但看不到文件 | 查看 geminipro status 输出的根目录和目录链接目标，显式传入 open_workspace 返回的 workspace_id |
+| 已关联但看不到文件 | 先核对 geminipro status，再让 Gemini 调用 list_workspaces 并把项目的 workspace_id 传给 read。失效链接会跳过，新增目录须重启后生效 |
 | 重复确认 | 在 Gemini 关联应用中打开 GeminiPro，逐项检查操作权限。[Google 权限说明](https://support.google.com/gemini/answer/18766567?hl=zh-Hans) |
 | 需要停用 | 先停止服务，再运行 geminipro revoke，并在 Gemini 中断开连接。长期停用时同时移除公网路由 |
 

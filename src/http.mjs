@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { access, origin } from './settings.mjs'
+import { access, origin, projectSources } from './settings.mjs'
 import { terminal } from './terminal.mjs'
 import express from 'express'
 import { install } from './oauth.mjs'
@@ -75,7 +75,7 @@ export function run(listener, shutdown) {
       sessionIdGenerator: undefined,
       enableJsonResponse: true
     })
-    const server = createCodexProServer(config, { workspaceRegistry })
+    const server = createCodexProServer(config, { workspaceRegistry, projectSources })
     res.once('close', () => server.close().catch(() => {}))
     await server.connect(transport)
     await transport.handleRequest(req, res, req.body)

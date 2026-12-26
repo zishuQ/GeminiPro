@@ -4,6 +4,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes, createHash } from 'node:crypto'
 import {
   symlinkSync,
+  unlinkSync,
   writeFileSync,
   mkdirSync,
   mkdtempSync,
@@ -19,6 +20,10 @@ import { openStore } from '../src/store.mjs'
 import { pathToFileURL } from 'node:url'
 mkdirSync(tmp + '/projects')
 mkdirSync(tmp + '/linked')
+mkdirSync(tmp + '/显式 project')
+mkdirSync(tmp + '/ordinary')
+mkdirSync(tmp + '/projects/not-a-project')
+symlinkSync(tmp + '/linked', tmp + '/projects/alias', 'junction')
 symlinkSync(tmp + '/linked', tmp + '/projects/example', 'junction')
 symlinkSync(tmp + '/missing', tmp + '/projects/broken', 'junction')
 const git = (...args) => execFileSync('git', args, { cwd: join(tmp, 'linked') })
@@ -35,7 +40,7 @@ async function start() {
       ...process.env,
       GEMINIPRO_CONFIG_FILE: join(tmp, 'isolated.env'),
       GEMINIPRO_TUNNEL: 'none',
-      GEMINIPRO_PROJECTS: '',
+      GEMINIPRO_PROJECTS: join(tmp, '显式 project'),
       GEMINIPRO_STATE_DIR: tmp + '/state',
       GEMINIPRO_ACCESS: process.argv[2] || 'read',
       GEMINIPRO_PUBLIC_ORIGIN: 'https://mcp.example.test',
@@ -184,10 +189,49 @@ try {
   assert.equal(names.includes('write'), mode !== 'read')
   assert.equal(names.includes('geminipro'), mode === 'full')
   const invoke = (name, args = {}) => call(rpc('tools/call', { name, arguments: args }))
+  const listing = await invoke('list_workspaces')
+  const { workspaces, count, project_count, selected_workspace_id } = listing.structuredContent
+  assert.equal(count, 3)
+  assert.equal(project_count, 2)
+  assert.equal(workspaces[0].name, 'projects')
+  assert.equal(workspaces[0].is_default, true)
+  assert.equal(selected_workspace_id, workspaces[0].workspace_id)
+  assert(workspaces.some((w) => w.name === '显式 project'))
+  const project = workspaces.find((w) => w.name === 'linked')
+  assert.deepEqual(project.aliases, ['alias', 'example'])
+  assert.equal(project.id, project.workspace_id)
+  assert(!JSON.stringify(listing).includes('geminipro test-'))
+  assert.doesNotMatch(JSON.stringify(listing), /broken|not-a-project/)
+  assert.match(listing.content[0].text, /linked/)
+  assert.match(listing.content[0].text, /显式 project/)
+  assert.match(listing.content[0].text, /example/)
+  assert.match(
+    JSON.stringify(await invoke('read', { workspace_id: project.workspace_id, path: 'sample.md' })),
+    /LINK_OK/
+  )
+  const tree = await invoke('tree', { max_depth: 1 })
+  assert(!tree.isError)
+  assert.doesNotMatch(JSON.stringify(tree), /broken/)
+  assert.match(tree.content[0].text, /example/)
   const root = await invoke('open_current_workspace')
   assert(!root.isError)
   const linked = await invoke('open_workspace', { root: tmp + '/linked' })
   assert(!linked.isError)
+  assert.equal(linked.structuredContent.workspace_id, project.workspace_id)
+  unlinkSync(tmp + '/projects/alias')
+  symlinkSync(tmp + '/ordinary', tmp + '/projects/alias', 'junction')
+  const changed = (await invoke('list_workspaces')).structuredContent
+  assert.equal(changed.project_count, 2)
+  assert.deepEqual(changed.workspaces.find((w) => w.id === project.id).aliases, ['example'])
+  unlinkSync(tmp + '/projects/example')
+  symlinkSync(tmp + '/missing', tmp + '/projects/example', 'junction')
+  const stale = await invoke('list_workspaces')
+  assert.equal(stale.structuredContent.project_count, 1)
+  assert.doesNotMatch(JSON.stringify(stale), /example|linked|ordinary/)
+  assert.doesNotMatch(JSON.stringify(await invoke('tree', { max_depth: 1 })), /example|broken/)
+  unlinkSync(tmp + '/projects/example')
+  symlinkSync(tmp + '/linked', tmp + '/projects/example', 'junction')
+  console.log('PASS authorized names, aliases, direct IDs, redaction and broken link filtering')
   assert(
     JSON.stringify(
       await invoke('read', {

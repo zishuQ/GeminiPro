@@ -41,6 +41,9 @@ export const projects = profile.PROJECTS.split(delimiter)
     if (!statSync(path).isDirectory()) throw Error('Not a project directory: ' + p)
     return path
   })
+export const projectSources = new Map(
+  projects.map((path) => [realpathSync.native(path), { explicit: true, links: [] }])
+)
 for (const entry of readdirSync(root, { withFileTypes: true })) {
   if (!entry.isSymbolicLink() || entry.name.startsWith('.')) continue
   const path = resolve(root, entry.name)
@@ -48,10 +51,13 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (statSync(path).isDirectory()) {
       const target = realpathSync(path)
       if (!projects.includes(target)) projects.push(target)
+      const canonical = realpathSync.native(target)
+      if (!projectSources.has(canonical))
+        projectSources.set(canonical, { explicit: false, links: [] })
+      projectSources.get(canonical).links.push(path)
     }
   } catch (e) {
-    if (e.code !== 'ENOENT') throw e
-    console.warn('Skipping broken link:', entry.name)
+    if (!['ENOENT', 'ENOTDIR', 'ELOOP'].includes(e.code)) throw e
   }
 }
 for (const p of [root, ...projects]) {
