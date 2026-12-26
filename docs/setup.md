@@ -20,18 +20,21 @@ git clone https://github.com/zishuQ/GeminiPro.git
 cd GeminiPro
 npm ci --ignore-scripts
 npm run build
-cp .env.example .env
+node src/cli.mjs setup
 ```
 
-用自己的 HTTPS 地址替换 `.env` 里的示例域名，执行 `npm start`。管理命令分别为 `npm run status`、`npm run code`、`npm run revoke`。没有公网域名时也可以直接运行 `npm test`。
+向导默认保存并启动，下次执行 `npm start`。如果希望配置随源码目录隔离，先复制 `.env.example` 为 `.env` 再运行向导。管理命令分别为 `npm run status`、`npm run code`、`npm run revoke`。没有公网域名时也可以直接运行 `npm test`。
 
 **从 0.1.0 升级**时，旧版源码目录里的 `.env` 仍然有效。改用全局命令前先停止旧进程，用 `geminipro init` 创建用户配置，并核对两个文件中的域名、端口、目录和权限。如果希望复用授权，请保持原配置与链接目标一致。使用 `type -a geminipro` 检查是否有同名旧脚本排在 npm 命令前面。
+
+**从 0.3 升级**时，配置和状态目录都可以沿用。缺少 `TUNNEL` 等同于 `none`。已有系统服务时直接 `geminipro start`，无需重新登录 Cloudflare。若已有同名脚本，在 PowerShell 用 `Get-Command geminipro -All`，在 Bash 用 `type -a geminipro` 确认启动的是哪个版本。
 
 ### 配置参考
 
 命令行版读取 `~/.config/geminipro/config.env`。源码版优先读取仓库根目录下的 `.env`。程序不会自动读取当前工作项目的 `.env`。
 
 ```dotenv
+TUNNEL=none
 PUBLIC_ORIGIN=https://mcp.your-domain.com
 PORT=8787
 PROJECTS_DIR=~/geminipro-projects
@@ -39,21 +42,32 @@ STATE_DIR=~/.local/state/geminipro
 ACCESS=read
 ```
 
+`geminipro setup` 和 `geminipro settings set` 写入配置，`start` 参数只对这一次生效。运行时命令行参数优先于 `GEMINIPRO_` 环境变量，最后才是配置文件。使用 `GEMINIPRO_CONFIG_FILE` 可指定独立的绝对配置路径。同时运行多个实例还需分别设置端口、工作目录、状态目录和公网入口。
+
+```bash
+geminipro setup --yes --no-start --tunnel none --hostname mcp.example.org --port 8787 --access read
+geminipro settings set --project ~/work/web --project ~/work/api
+geminipro settings show
+geminipro start
+```
+
+将示例域名和路径换成自己的。`--root` 设置主目录，`--project` 可重复使用。`--remove-project` 从额外目录列表删除指定路径，`--clear-projects` 清空整个额外列表。若主目录下仍有指向该项目的非隐藏目录链接，它还会出现在授权范围里。工作区变化后重启并核对 `geminipro status`，再去 Gemini 重新关联。
+
 ## 公网入口
 
 推荐用独立子域名，例如 `mcp.example.com`。为它配置可信 HTTPS 证书，保留请求方法、请求体、Origin、Authorization、WWW-Authenticate 和响应状态码。关闭缓存，避免在 OAuth 接口前插入额外的网页登录或验证码。不要把端口绑定到所有网卡。
 
 ### 临时测试
 
-从 [Cloudflare 下载页](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)安装 cloudflared，确认 `cloudflared --version` 能输出版本。以下命令启动 [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)，无需自己的域名。
+第一次运行 `geminipro setup` 选择 1。也可以用下列命令只试一次，已有配置不会被覆盖。请使用空的专用目录，已有配置中的额外项目仍会生效，除非加上 `--clear-projects`。
 
 ```bash
-cloudflared tunnel --url http://127.0.0.1:8787
+geminipro quick --root ~/geminipro-demo --clear-projects --access read --port 8788
 ```
 
-复制终端中生成的 HTTPS 地址，在另一个终端运行 `geminipro init` 并粘贴。保持隧道进程在线，再运行 `geminipro start`。临时地址公开可达，应使用只读测试目录。测试结束后关闭两个进程。
+程序先占用本地回环端口，再启动 [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)，从子进程读取临时地址并设置 OAuth。无需登录 Cloudflare。按 `q` 退出，程序会停止本次启动的连接器。地址变化时需要更新 Gemini 应用并重新关联。Quick 的授权存在 `STATE_DIR/quick`，不影响相同端口的固定域名授权。使用临时参数时，管理命令也带上对应参数，例如 `geminipro doctor --tunnel cloudflare --port 8788`。
 
-临时隧道重开后如果地址改变，先停止 GeminiPro，修改配置文件中的 `PUBLIC_ORIGIN`，再启动并在 Gemini 更新服务器网址、重新关联。重复执行 `init` 会保留原配置。长期使用建议改用固定域名。
+程序按 `--cloudflared` 指定路径、PATH、用户缓存的顺序查找。缺少程序时，会从 [Cloudflare 官方 Release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) 下载适配的文件，在解压或执行前核对 SHA-256，安装到 `~/.local/share/geminipro/bin/2026.12.2`。Windows ARM 等缺少对应安装包的平台请自行安装并指定路径。`--no-install-cloudflared` 禁止下载，`--install-cloudflared` 重新允许下载。Quick 不提供稳定地址或可用性保证。如果已有 cloudflared 配置导致临时隧道启动失败，请保留原配置，选外部转发或使用独立环境。
 
 ### 固定域名
 
@@ -62,10 +76,54 @@ cloudflared tunnel --url http://127.0.0.1:8787
 1. 进入 Cloudflare 控制台的 **Networking → Tunnels**，点击 **Create a tunnel**，填写隧道名称，例如 `geminipro`。已有隧道可跳到第 3 步。
 2. 选择本机操作系统，按控制台生成的命令安装并启动连接器，确认隧道在线。命令含私密令牌，切勿贴进聊天、Issue 或仓库。WSL 用户可将 cloudflared 与 GeminiPro 运行在同一发行版。
 3. 在隧道中打开 **Routes → Add route → Published application**。选择域名，子域填 `mcp`，**Path 留空**。Service URL 填 `http://127.0.0.1:8787`。若界面将协议和地址分开，选 HTTP，地址只填 `127.0.0.1:8787`。
-4. 保存后，将完整公网地址（例如 `https://mcp.example.org`）填入 `geminipro init`，启动服务。Gemini 表单使用终端里的完整 **Server URL**，示例为 `https://mcp.example.org/mcp`。示例域名请换成自己的。
+4. 保存后，在 `geminipro setup` 选择 5，输入完整公网地址（例如 `https://mcp.example.org`）并确认启动。Gemini 表单使用终端里的完整 **Server URL**，示例为 `https://mcp.example.org/mcp`。示例域名请换成自己的。
 5. 使用自建代理时同样转发整站。保留 OAuth 发现、注册、授权、回调流程中的原始请求方法和标头，不要将所有请求重写到 `/mcp`。
 
+**已有系统隧道时到这里就可以了。** 不要再启动同一隧道的第二个连接器。`--tunnel none` 只启动本机服务，保留 TUN、DNS、代理和隧道设置。
+
+**希望 CLI 管理连接器**时，先在 Cloudflare 完成域名、隧道和路由配置，并确保没有其他服务负责这个连接器。下列三种启动方式选择一种。临时运行用 `stable`，长期保存把 `stable` 换成 `setup --tunnel cloudflare-named`。
+
+```bash
+# 控制台管理的隧道。Token 文件只存令牌，放在工作区外
+geminipro stable --hostname mcp.example.org --cloudflare-token-file ~/.cloudflared/geminipro-token
+
+# 本地管理的隧道。YAML 文件包含隧道 ID、凭据路径和转发规则
+geminipro stable --hostname mcp.example.org --cloudflare-config ~/.cloudflared/geminipro.yml
+
+# 已有本地命名隧道、名称解析凭据和 DNS 路由
+geminipro stable --hostname mcp.example.org --tunnel-name geminipro
+```
+
+`--stable` 等同于 `--tunnel cloudflare-named`。`--url` 和 `--hostname` 可互换，填写站点根地址，省略 `/mcp`。Token 文件模式和 YAML 模式的回源端口由控制台或 YAML 决定，请与 `--port` 保持一致。应用不会创建 Cloudflare 账户、隧道或 DNS 记录。不要直接在命令行里粘贴 Token。
+
+### 其他公网入口
+
+以下是单次启动的示例。用向导选 3 或 4 可保存配置。示例主机名需要替换。
+
+```bash
+geminipro ngrok --hostname your-domain.ngrok-free.dev
+geminipro tailscale --hostname your-device.your-tailnet.ts.net
+```
+
+- [ngrok](https://ngrok.com/docs/agent/cli/) 需要已配置凭据的客户端和可用域名。可通过 `--ngrok-config` 指定配置文件，用 `--ngrok` 指定程序路径。
+- [Tailscale Funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) 需要本机已登录、具备 Funnel 权限和 HTTPS 域名。用 `--tailscale` 指定程序路径。支持 443、8443、10000。Funnel 会公开该端口，使用前先确认端口没有其他发布规则。
+
+### 登录自启
+
+默认关闭。先用默认配置文件保存固定地址，确认 `geminipro doctor` 和实际文件读取都通过，再按需安装。示例中的前两条命令用于启用和查看状态。
+
+```bash
+geminipro autostart install
+geminipro autostart status
+```
+
+Windows 写入当前用户启动文件夹的快捷方式，macOS 写入用户 LaunchAgent，Linux / WSL 写入 systemd 用户单元并创建启用链接。需要对应用户会话，WSL 仍需先启动发行版。登录环境的 PATH 可能不同，建议保存客户端的绝对路径。自启使用保存的权限和工作区，后台运行时可在交互终端执行 `geminipro code`。
+
+`geminipro autostart uninstall` 移除本工具创建的登录项。安装和移除都不接管当前进程。更换 Node 安装路径或卸载 CLI 前先移除登录项。Quick 地址、临时配置文件覆盖和临时命令参数不适合自启。
+
 ### 验证公网入口
+
+启动后在另一个终端运行 `geminipro doctor`，也可用 `geminipro connection-test`。它检查客户端程序、本机响应、两份 OAuth 发现文档、匿名请求的 401 和认证响应头，并比对同一进程的实例标识。`doctor --local` 仅检查本机。`start --no-public-check` 可跳过启动时的公网探测，不会阻止所选隧道对外提供服务。
 
 在另一个终端执行下列命令。把示例地址换成你的域名。Windows 用户可在 Git Bash 中执行，或在 PowerShell 中使用 `$origin = "https://mcp.example.org"` 并将 `curl` 换成 `curl.exe`。
 
@@ -95,7 +153,7 @@ curl -i "$origin/mcp"
 | 现象 | 处理 |
 | --- | --- |
 | 没有创建自定义应用入口 | 先核对 [Google 的账号和地区要求](https://support.google.com/gemini/answer/17209137?hl=en) |
-| Cloudflare 1033 | 检查隧道连接、网络和 DNS。使用 TUN 时先检查隧道日志，切换网络后可重启隧道进程再测试 |
+| Cloudflare 1033 | 检查隧道连接、网络和 DNS。使用 TUN 时保留 TUN，先对照本机和公网检查结果，再查看对应连接器的日志与路由 |
 | Gemini 连接时报 401 | 不带令牌直接访问 /mcp 返回 401 是预期行为。若关联一直失败，确认代理保留 WWW-Authenticate 和 Authorization，且发现文档指向当前域名 |
 | 授权页 403 | 从 Gemini 重新发起，核对 PUBLIC_ORIGIN 与地址栏域名，并确认代理保留 Origin。授权期间请勿重启服务 |
 | 隧道返回 502 | 先确认本机发现地址能返回 JSON，再检查隧道目标的协议、端口和所在系统。容器内的 127.0.0.1 指向容器自身 |
@@ -116,12 +174,13 @@ curl -i "$origin/mcp"
 npm ci --ignore-scripts
 npm test
 npm run test:install
+npm run test:download
 npx playwright install --only-shell chromium
 npm run test:browser
 npm audit
 ```
 
-已有 Chromium 可通过 CHROMIUM_PATH 指定可执行文件。浏览器测试使用真实表单和模拟的 Google 端点，不会登录个人账号。正式关联需要自行提供 HTTPS 域名和可用的 Gemini 账号。
+`npm run test:download` 在临时目录下载真实 cloudflared，检查校验和与可执行性。隧道生命周期使用模拟子进程，登录项测试写入临时目录。已有 Chromium 可通过 CHROMIUM_PATH 指定可执行文件。浏览器测试使用真实表单和模拟的 Google 端点，不会登录个人账号。正式关联需要自行提供 HTTPS 域名和可用的 Gemini 账号。
 
 [scripts/build.mjs](../scripts/build.mjs) 只处理 npm 安装的 codexpro 0.30.2，在 .runtime 下生成适配后的服务器。构建会校验上游版本和补丁位置，不改全局安装。package.json 覆盖上游的 minimatch 和 zod 版本，构建适配 Zod 4 的记录类型。升级时检查补丁、工具可见性与 OAuth 测试，避免直接编辑生成物。
 

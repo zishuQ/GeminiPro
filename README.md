@@ -33,47 +33,47 @@ GeminiPro 是运行在你电脑上的 **MCP 服务**，通过公网 HTTPS 和 OA
 Windows、macOS、Linux 和 WSL 均可使用。准备 [Node.js 24+](https://nodejs.org/) 和 npm。查看 Git 差异需安装 Git，Windows 原生执行 Bash 需安装 [Git for Windows](https://gitforwindows.org/)。
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.3.0/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.0/geminipro.tgz
 geminipro --version
 ```
 
-应输出 `0.3.0`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.3.0) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
+应输出 `0.4.0`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.4.0) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
 
-### 2. 准备一个公网 HTTPS 地址
+### 2. 选择公网入口
 
-Gemini 从云端连接服务。将一个独立域名的**所有路径**转发到 `http://127.0.0.1:8787`，OAuth 注册、授权和令牌接口也需要经过同一入口。
-
-- **临时试用** · [安装 cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) 后，在终端 A 运行下面的命令。保留窗口，复制它输出的 `https://….trycloudflare.com` 地址。临时隧道重开后地址通常会变，需要更新配置并重新关联。
-- **长期使用** · 推荐[配置固定域名](docs/setup.md#公网入口)。已有 Cloudflare Tunnel 或反向代理的用户可以直接复用，无需运行下面的临时隧道。
+在同一个终端启动向导。它会让你选连接方式、工作目录、端口和权限。核对后输入 `y` 保存并启动。只想写配置可以用 `geminipro setup --no-start`。
 
 ```bash
-cloudflared tunnel --url http://127.0.0.1:8787
+geminipro setup
 ```
 
-| 在哪里填 | 示例值 | 用途 |
+| 你的情况 | 向导选项 | 需要准备什么 |
 | --- | --- | --- |
-| 隧道或反向代理的目标 | `http://127.0.0.1:8787` | 指向本机服务 |
-| `geminipro init` 提示输入的地址 | `https://mcp.example.org` | 你自己的公网地址，末尾不带路径 |
-| Gemini 的 MCP 服务器网址 | `https://mcp.example.org/mcp` | 复制终端里的 **Server URL**，保留 `/mcp` |
+| 第一次试用，没有域名 | **1 · Cloudflare Quick** | 无需 Cloudflare 账号，自动获取临时 HTTPS 地址 |
+| 已有固定域名和常驻隧道或反向代理 | **5 · External HTTPS** | 填自己的 HTTPS 地址，不带 `/mcp`。原有服务继续负责转发 |
+| 有固定 Cloudflare 隧道，希望随 CLI 启停 | **2 · Cloudflare Named** | 已配置的域名和路由，以及 Token 文件或本地隧道配置 |
+| 使用其他服务 | **3 · ngrok** 或 **4 · Tailscale Funnel** | 安装并登录对应客户端，准备可用的公网主机名 |
 
-### 3. 初始化并启动
+**第一次试用**建议选 1，使用默认的 `~/geminipro-projects` 和 `read`。缺少 cloudflared 时会下载固定版本，核对 SHA-256 后放入用户目录。临时地址变化后，需要在 Gemini 更新地址并重新关联。日常使用推荐[固定域名](docs/setup.md#固定域名)。
 
-在终端 B 执行以下命令。初始化时输入上一步取得的公网地址，示例域名仅供演示。
+**已有 Cloudflare 系统服务**选 5。将独立域名的**全部路径**转发至 `http://127.0.0.1:8787`，OAuth 注册和授权也要经过这个入口。旧配置没有 `TUNNEL` 时自动沿用此方式，直接 `geminipro start` 即可。GeminiPro 不会启动第二个 cloudflared，也不会改 DNS、系统服务或 TUN 设置。
+
+### 3. 检查连接
+
+终端出现 `GeminiPro ready` 表示本机已就绪。等待 `OK Public HTTPS`，或保持该窗口运行，在另一个终端执行以下命令。
 
 ```bash
-geminipro init
-geminipro status
-geminipro start
+geminipro doctor
 ```
 
-`init` 创建配置，重复执行会保留已有配置。`status` 显示工作目录和项目列表，默认工作目录为 `~/geminipro-projects`。确认这里没有不想开放的文件，再启动服务。
+本机和公网检查都通过后，再去 Gemini 关联。下面是固定域名的启动示例。
 
 <p align="center"><img src="docs/images/terminal.jpg" width="720" alt="启动输出节选，① Server URL 用于添加应用，② Owner PIN 是本机一次性授权码，图中已遮挡"></p>
 
 - **① Server URL** 用于添加应用。在交互终端按 `Enter` 打开关联页，按 `c` 复制地址，按 `u` 再次显示地址。
 - **② Owner PIN** 是 18 位一次性授权码。仅在你自己的授权页输入，别发到聊天里，也别拼进 URL。找不到时，在另一个交互终端运行 `geminipro code`。
 
-保持服务运行。此时出现 `GeminiPro ready` 表示本机已经监听。[检查公网是否可达](docs/setup.md#验证公网入口)后再开始关联。
+如果只有本机检查通过，请先[排查公网入口](docs/setup.md#验证公网入口)。
 
 ## 在 Gemini 中关联
 
@@ -129,11 +129,21 @@ console.log(file, value)"
 
 ## 接入真实项目
 
-按 `q` 停止 GeminiPro，保留隧道。打开 `geminipro --help` 显示的配置文件，默认是 `~/.config/geminipro/config.env`，Windows 对应 `%USERPROFILE%\.config\geminipro\config.env`。
+按 `q` 停止 GeminiPro。程序会关闭自己启动的隧道，外部管理的服务继续运行。打开 `geminipro --help` 显示的配置文件，默认是 `~/.config/geminipro/config.env`，Windows 对应 `%USERPROFILE%\.config\geminipro\config.env`。
 
 **单个项目** · 将 `PROJECTS_DIR` 设为项目绝对路径，例如 `PROJECTS_DIR=D:/work/my-project` 或 `PROJECTS_DIR=~/work/my-project`。不要把整个家目录作为工作区。
 
-**多个项目** · 保留默认工作目录，将每个已有项目链接到该目录下。替换示例中的源路径，每个项目使用不同的链接名。
+**多个项目** · 可以直接登记已有目录。将示例路径替换成实际项目目录，Windows 也可用 `D:/work/web`。
+
+```bash
+geminipro settings set --project ~/work/web --project ~/work/api
+geminipro settings show
+geminipro start
+```
+
+用 `--remove-project 路径` 删除一项，`--clear-projects` 清空显式登记的列表。两者都会保留磁盘上的文件、主工作目录和目录链接。
+
+**沿用目录链接** · 也可以把每个项目链接到主工作目录下。两种方式可同时使用。
 
 ```powershell
 # Windows PowerShell
@@ -145,7 +155,7 @@ New-Item -ItemType Junction -Path "$HOME\geminipro-projects\my-project" -Target 
 ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 ```
 
-运行 `geminipro status` 核对 Workspace 和 Projects，再执行 `geminipro start`。服务会加载工作目录和顶层非隐藏目录链接，跳过失效链接。**域名、访问模式、工作目录或链接目标改变后需要重新关联**。如果已经确定项目，首次授权前就配置好可以少关联一次。
+运行 `geminipro status` 核对 Workspace 和 Projects，再执行 `geminipro start`。服务会加载工作目录和顶层非隐藏目录链接，跳过失效链接。**域名、访问模式、工作目录或实际项目列表改变后需要重新关联**。如果已经确定项目，首次授权前就配置好可以少关联一次。
 
 | 场景 | 可以直接发给 Gemini 的指令 |
 | --- | --- |
@@ -156,7 +166,7 @@ ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 
 ## 操作权限
 
-**本机决定提供哪些工具。** 编辑配置文件中的 `ACCESS`，保存后重启并重新关联。
+**本机决定提供哪些工具。** 使用 `geminipro settings set --access edit` 或编辑配置文件中的 `ACCESS`，保存后重启并重新关联。
 
 | 配置 | 工具数 | 能力 |
 | --- | ---: | --- |
@@ -173,10 +183,14 @@ ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 
 ## 日常使用与升级
 
-固定域名、配置和状态目录保持不变时，日常启动只需确保隧道在线，再运行 `geminipro start`。普通重启会生成新 PIN，但会保留有效授权。刷新令牌连续 90 天未续期会失效，客户端撤销授权后也需要重新关联。
+固定域名、配置和状态目录保持不变时，如果使用外部转发，先确保隧道在线。日常启动只需运行 `geminipro start`。普通重启会生成新 PIN，但会保留有效授权。刷新令牌连续 90 天未续期会失效，客户端撤销授权后也需要重新关联。
 
 | 命令 | 用途 |
 | --- | --- |
+| `geminipro setup` | 首次设置或修改配置，确认后启动 |
+| `geminipro doctor` | 检查本机、OAuth 和公网转发。加 `--local` 只查本机 |
+| `geminipro settings set --project PATH` | 追加项目，可重复指定 |
+| `geminipro autostart status` | 查看[登录自启](docs/setup.md#登录自启)，默认关闭 |
 | `geminipro init` | 创建初始配置，保留已有配置 |
 | `geminipro start` 或 `geminipro` | 前台运行，按 `q` 或 `Ctrl+C` 退出 |
 | `geminipro status` | 查看配置、项目和本地刷新授权状态 |
@@ -186,7 +200,7 @@ ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 
 **升级** · 停止服务，从[最新 Release](https://github.com/zishuQ/GeminiPro/releases/latest) 复制对应的安装命令，执行 `geminipro --version` 核对版本后重新启动。配置和授权存放在安装目录之外。
 
-**停用** · 停止服务，运行 `geminipro revoke`，在 Gemini 解除关联并关闭公网路由。卸载命令为 `npm uninstall -g geminipro`。
+**停用** · 已开登录自启的用户先运行 `geminipro autostart uninstall`。停止服务，运行 `geminipro revoke`，在 Gemini 解除关联并关闭公网路由。卸载命令为 `npm uninstall -g geminipro`。
 
 **排障** · 遇到 401、403、Cloudflare 1033、重复授权或只有工具列表却读不到文件，请按[连接与排障](docs/setup.md#常见问题)逐项检查。提交 [Issue](https://github.com/zishuQ/GeminiPro/issues) 前请移除个人路径和凭据。
 

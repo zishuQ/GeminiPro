@@ -16,13 +16,13 @@ import {
   statSync
 } from 'node:fs'
 
-// SHA-256 from https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2
+// GitHub asset SHA-256 (compressed archives on macOS) from https://github.com/cloudflare/cloudflared/releases/expanded_assets/2026.12.2
 const version = '2026.12.2'
 const digests = {
   'cloudflared-darwin-amd64.tgz':
-    '9baf2bba0c2d8e7cf4e78e7a452cd69a045d4c02d4b46e2267d2bb8e5230bbe7',
+    'f64432dc7b116f78f70853900cc2bb2fd8bc2d9b38acd704b23dcdce2cacfa97',
   'cloudflared-darwin-arm64.tgz':
-    'fc141a98e7ea45a691b9c5b72fde614b1e5f17bf4ae3e499084a8da6d6595082',
+    '9a01239dc2fbdb1af4b7ea7230db612069ae2e6a2ca4466ee70e18b04b7156e3',
   'cloudflared-linux-386': 'ebd67ce26bd6853563b4c1d54ab08f9a48dae125a5de07fd3274c9e1dccc85a2',
   'cloudflared-linux-amd64': '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2',
   'cloudflared-linux-arm': 'e175a36a85d351d0eb2078bd1f7b7b1ce65330644ab85ce30849244f4eb60010',

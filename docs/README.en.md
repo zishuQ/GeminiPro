@@ -11,7 +11,7 @@ Review uncommitted changes in Gemini Web. GeminiPro runs a self-hosted MCP serve
 Check [Google's custom app eligibility requirements](https://support.google.com/gemini/answer/17209137?hl=en) and open [Connected Apps](https://gemini.google.com/customize/connectors) first. You need the option to add a custom app, Node.js 24+ and npm. Install Git for diffs and Git Bash for shell commands on native Windows.
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.3.0/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.0/geminipro.tgz
 geminipro --version
 ```
 
@@ -19,19 +19,18 @@ Use `npm.cmd` and `geminipro.cmd` in PowerShell if script execution is restricte
 
 ## Connect your machine
 
-Route **all paths** on a dedicated public HTTPS hostname to `http://127.0.0.1:8787`. OAuth discovery, registration and approval use paths outside `/mcp`. Use a [stable Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) for regular use. For a temporary test with [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), run the following in a separate terminal and leave it open.
+Run the wizard, check the workspace and access level, then enter `y` to save and start. Use `--no-start` to save without launching.
 
 ```bash
-cloudflared tunnel --url http://127.0.0.1:8787
+geminipro setup
 ```
 
-Enter your public HTTPS origin **without** `/mcp` at the init prompt. Check the workspace printed by `status` before starting. The default is `~/geminipro-projects`. Only use non-sensitive test files.
+- **1 · Cloudflare Quick** gives you a temporary URL without an account. Start with an empty `~/geminipro-projects` directory and read-only access. Missing cloudflared binaries are downloaded from a pinned official release and checked against SHA-256. A new URL requires relinking.
+- **5 · External HTTPS** reuses your existing proxy or service. Route **all paths** to `http://127.0.0.1:8787` and enter the origin without `/mcp`. Older profiles default to this mode. Run `geminipro start` as usual. This mode leaves cloudflared, DNS and TUN settings alone.
+- **2 · Cloudflare Named** starts an existing tunnel. Configure its public hostname and route first. Supply `--cloudflare-token-file PATH` or `--cloudflare-config PATH`. Avoid starting a duplicate connector for a tunnel already managed by the OS.
+- **3 · ngrok** and **4 · Tailscale Funnel** require their own installed and authorized client and a public hostname. See the [provider examples](setup.md#其他公网入口).
 
-```bash
-geminipro init
-geminipro status
-geminipro start
-```
+Wait for `OK Public HTTPS` or run `geminipro doctor` in another terminal. It checks local and public OAuth metadata and verifies that anonymous MCP access returns 401. Use `geminipro doctor --local` for local checks only.
 
 ![Terminal output with the public Server URL and a masked Owner PIN](images/terminal.jpg)
 
@@ -66,12 +65,12 @@ Create a text file with a unique line in the workspace. Ask Gemini to read it by
 
 ## Projects, permissions and updates
 
-Edit `~/.config/geminipro/config.env` to set `PROJECTS_DIR` to one dedicated project, such as `D:/work/my-project` or `~/work/my-project`. For several projects, keep the default workspace and add top-level directory symlinks or Windows junctions. Run `geminipro status` to check the targets. Changes to the public origin, access mode, workspace or linked targets require a restart and relinking. Normal restarts retain valid grants.
+Edit `~/.config/geminipro/config.env` to set `PROJECTS_DIR` to one dedicated project, such as `D:/work/my-project` or `~/work/my-project`. For several projects, run `geminipro settings set --project ~/work/web --project ~/work/api` or add top-level directory symlinks or Windows junctions. `--clear-projects` clears only the explicit list. Run `geminipro status` to check the targets. Changes to the public origin, access mode, workspace or linked targets require a restart and relinking. Normal restarts retain valid grants.
 
 The default `ACCESS=read` exposes ten tools. `edit` adds writes and patches. `full` enables 28 tools including unrestricted commands as the local OS user. **Bash can access data outside the workspace.** Keep high-impact operations subject to confirmation in [Gemini's permissions](https://support.google.com/gemini/answer/18766567?hl=en). Tool results are sent to Gemini.
 
 ![Review the tool and choose whether to allow once or always](images/confirm.jpg)
 
-Press Q to stop. Upgrade using the installation command from the [latest release](https://github.com/zishuQ/GeminiPro/releases/latest), then restart. To retire the service, stop it, run `geminipro revoke`, unlink the app in Gemini and remove the public route. Uninstall with `npm uninstall -g geminipro`.
+Press Q to stop GeminiPro and its own tunnel. Optional login startup for stable addresses uses `geminipro autostart install`, `status` and `uninstall`. Remove the login entry before uninstalling the CLI. Upgrade using the installation command from the [latest release](https://github.com/zishuQ/GeminiPro/releases/latest), then restart. To retire the service, stop it, run `geminipro revoke`, unlink the app in Gemini and remove the public route. Uninstall with `npm uninstall -g geminipro`.
 
 Independent MIT project based on [CodexPro](https://github.com/rebel0789/codexpro) 0.30.2. See the [setup and testing guide](setup.md) and [security notes](../SECURITY.md) in Chinese.
