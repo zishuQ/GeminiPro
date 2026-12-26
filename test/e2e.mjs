@@ -33,6 +33,9 @@ async function start() {
     cwd: tmp,
     env: {
       ...process.env,
+      GEMINIPRO_CONFIG_FILE: join(tmp, 'isolated.env'),
+      GEMINIPRO_TUNNEL: 'none',
+      GEMINIPRO_PROJECTS: '',
       GEMINIPRO_STATE_DIR: tmp + '/state',
       GEMINIPRO_ACCESS: process.argv[2] || 'read',
       GEMINIPRO_PUBLIC_ORIGIN: 'https://mcp.example.test',
@@ -47,7 +50,8 @@ async function start() {
   for (let i = 0; i < 400; i++) {
     if (child.exitCode !== null) throw Error('startup')
     try {
-      await fetch(base)
+      if (!(await fetch(base + '/.well-known/oauth-protected-resource/mcp')).ok)
+        throw Error('waiting')
       break
     } catch {
       await new Promise((r) => setTimeout(r, 100))

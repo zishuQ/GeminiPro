@@ -1,7 +1,7 @@
 {
   "name": "geminipro",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Connect Gemini Web to local projects with OAuth and a read-only default.",
   "license": "MIT",
@@ -15,7 +15,8 @@
     "code": "node src/cli.mjs code",
     "status": "node src/cli.mjs status",
     "revoke": "node src/cli.mjs revoke",
-    "test": "npm run build && node test/e2e.mjs && node test/e2e.mjs edit && node test/e2e.mjs full",
+    "test": "npm run build && node test/e2e.mjs && node test/e2e.mjs edit && node test/e2e.mjs full && node test/launcher.mjs",
+    "test:download": "node test/download.mjs",
     "test:browser": "node test/browser.mjs",
     "prepack": "npm run build",
     "test:install": "node test/install.mjs"

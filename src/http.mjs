@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { access, origin } from './settings.mjs'
 import { terminal } from './terminal.mjs'
 import express from 'express'
@@ -7,7 +8,8 @@ import { loadConfig } from '../.runtime/dist/config.js'
 import { createCodexProServer } from '../.runtime/dist/server.js'
 import { WorkspaceRegistry } from '../.runtime/dist/guard.js'
 
-export function run() {
+export function run(listener, shutdown) {
+  const instance = randomUUID()
   const config = loadConfig([])
   if (access !== 'full') {
     config.enabledTools = new Set([
@@ -31,6 +33,7 @@ export function run() {
   app.use((req, res, next) => {
     res.set({
       'Cache-Control': 'no-store',
+      'X-GeminiPro-Instance': instance,
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY'
@@ -80,10 +83,7 @@ export function run() {
   app.use((err, req, res, next) => {
     if (!res.headersSent) res.sendStatus(err.status === 400 ? 400 : 500)
   })
-  const listener = app.listen(config.port, '127.0.0.1', () => ready(listener, auth.publishPin()))
-  listener.on('error', (err) => {
-    if (err.code !== 'EADDRINUSE') throw err
-    console.error('端口 ' + config.port + ' 已占用，请先停止原服务。')
-    process.exitCode = 1
-  })
+  listener.on('request', app)
+  ready(shutdown, auth.publishPin())
+  return instance
 }

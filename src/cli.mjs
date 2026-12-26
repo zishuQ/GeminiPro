@@ -1,27 +1,41 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 import { createInterface } from 'node:readline/promises'
-import { configFile, userEnv, parseOrigin } from './config-file.mjs'
+import { configFile, parseOrigin } from './config-file.mjs'
+import { apply, readProfile, validate, save, wizard, optionNames } from './profile.mjs'
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
 const help = `GeminiPro ${version} · Gemini Web MCP
 
-  geminipro init [https://your-domain]   创建只读配置
-  geminipro start                        前台启动（默认）
-  geminipro status                       查看当前配置和本地授权
-  geminipro code                         在终端显示一次性授权码
-  geminipro revoke                       撤销本实例的所有授权
-  geminipro --version                    查看版本
+  geminipro setup [--no-start]          配置向导，保存后默认启动
+  geminipro init [https://your-domain]   保留兼容的外部 HTTPS 只读配置
+  geminipro start [--tunnel MODE]        前台运行，默认复用配置
+  geminipro quick                      临时运行 Cloudflare Quick
+  geminipro stable --hostname HOST --cloudflare-token-file PATH
+  geminipro ngrok --hostname HOST
+  geminipro tailscale --hostname HOST
+  geminipro settings show | status       查看配置、项目和本地授权
+  geminipro settings set --project PATH [--project PATH ...]
+  geminipro settings set --remove-project PATH | --clear-projects
+  geminipro doctor [--local]             检查本机和公网（别名 connection-test）
+  geminipro code | revoke                查看一次性授权码或撤销全部授权
+  geminipro autostart install|status|uninstall   管理用户登录自启
+  geminipro --version
+
+  --tunnel cloudflare|cloudflare-named|ngrok|tailscale|none
+  --root PATH  --access read|edit|full  --port PORT  --hostname HOST / --url URL
+  --stable                  等同于 --tunnel cloudflare-named
+  --cloudflared PATH  --no-install-cloudflared  --install-cloudflared
+  --tunnel-name NAME  --cloudflare-config PATH  --cloudflare-token-file PATH
+  --ngrok-config PATH  --ngrok PATH  --tailscale PATH
+  setup --yes 跳过向导；start --no-public-check 跳过公网探测
 
 配置文件  ${configFile}
 文档      https://github.com/zishuQ/GeminiPro`
 
 async function init(address) {
-  if (existsSync(configFile)) {
-    console.log('保留已有配置，请直接编辑 ' + configFile)
-    return
-  }
+  if (existsSync(configFile)) return console.log('保留已有配置，请直接编辑 ' + configFile)
   if (!address && process.stdin.isTTY) {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
@@ -30,37 +44,81 @@ async function init(address) {
       rl.close()
     }
   }
-  if (!address) throw Error('Usage: geminipro init https://mcp.your-domain.com')
   const origin = parseOrigin(address)
-  mkdirSync(dirname(userEnv), { recursive: true, mode: 0o700 })
-  writeFileSync(
-    userEnv,
-    `PUBLIC_ORIGIN=${origin}
-PORT=8787
-PROJECTS_DIR=~/geminipro-projects
-STATE_DIR=~/.local/state/geminipro
-ACCESS=read
-`,
-    { flag: 'wx', mode: 0o600 }
-  )
+  save({ PUBLIC_ORIGIN: origin })
   console.log(
-    '已保存只读配置 ' +
-      userEnv +
-      '\n将 ' +
-      origin +
-      ' 的全部路径转发至 http://127.0.0.1:8787，然后运行 geminipro start。'
+    '将 ' + origin + ' 的全部路径转发至 http://127.0.0.1:8787，然后运行 geminipro start。'
   )
 }
-
 async function main() {
-  const [command = 'start', ...args] = process.argv.slice(2)
-  if (['--version', '-v'].includes(command)) return console.log(version)
-  if (['--help', '-h', 'help'].includes(command)) return console.log(help)
-  if (command === 'init' && args.length <= 1) return init(args[0])
-  if (!['start', 'status', 'code', 'revoke'].includes(command) || args.length) throw Error(help)
-  await import('./commands.mjs')
+  const options = Object.fromEntries([
+    ...optionNames.map((name) => [name, { type: 'string' }]),
+    ...[
+      'stable',
+      'clear-projects',
+      'no-install-cloudflared',
+      'install-cloudflared',
+      'yes',
+      'no-start',
+      'local',
+      'no-public-check'
+    ].map((name) => [name, { type: 'boolean' }])
+  ])
+  options.url = { type: 'string' }
+  options.project = options['remove-project'] = { type: 'string', multiple: true }
+  options.help = { type: 'boolean', short: 'h' }
+  options.version = { type: 'boolean', short: 'v' }
+  const { values: args, positionals } = parseArgs({ allowPositionals: true, options })
+  if (args.url !== undefined) {
+    if (args.hostname !== undefined) throw Error('请只指定 --url 或 --hostname')
+    args.hostname = args.url
+  }
+  if (args.stable) {
+    if (args.tunnel) throw Error('请只指定 --stable 或 --tunnel')
+    args.tunnel = 'cloudflare-named'
+  }
+  if (args.version) return console.log(version)
+  if (args.help || positionals[0] === 'help') return console.log(help)
+  let [command = 'start', arg] = positionals
+  if (positionals.length > 2 || (arg && !['init', 'settings', 'autostart'].includes(command)))
+    throw Error(help)
+  if (command === 'init') return init(arg)
+  if (command === 'settings') {
+    if (arg === 'set') {
+      const current = readProfile(false)
+      const patch = apply(current, args)
+      if (!Object.keys(patch).length) throw Error('请指定要保存的参数')
+      const next = { ...current, ...patch }
+      validate(
+        next.TUNNEL === 'none' && !next.PUBLIC_ORIGIN ? { ...next, TUNNEL: 'cloudflare' } : next
+      )
+      save(patch)
+      console.log('重启服务后生效。改变授权范围需要在 Gemini 重新关联。')
+      return
+    }
+    if (arg && arg !== 'show') throw Error(help)
+    command = 'status'
+  }
+  if (command === 'autostart') return (await import('./autostart.mjs')).autostart(arg || 'status')
+  if (command === 'setup') {
+    if (!(await wizard(readProfile(false), args)) || args['no-start']) return
+    command = 'start'
+  } else if (['stable', 'ngrok', 'tailscale', 'quick'].includes(command)) {
+    args.tunnel = command
+    command = 'start'
+  }
+  if (command === 'connection-test') command = 'doctor'
+  if (!['start', 'doctor', 'status', 'code', 'revoke'].includes(command)) throw Error(help)
+  const p = readProfile()
+  if (!p.PUBLIC_ORIGIN && p.TUNNEL === 'none' && !args.tunnel && !args.hostname)
+    throw Error('请先运行 geminipro setup')
+  const patch = apply(p, args)
+  validate({ ...p, ...patch })
+  for (const [key, value] of Object.entries(patch)) process.env['GEMINIPRO_' + key] = value
+  const { execute } = await import('./commands.mjs')
+  await execute(command, args)
 }
-main().catch((error) => {
-  console.error('GeminiPro:', error.message)
+main().catch((e) => {
+  console.error('GeminiPro:', e.message)
   process.exitCode = 1
 })

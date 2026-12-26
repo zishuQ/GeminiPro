@@ -1,9 +1,10 @@
 import { desktopCommands } from './platform.mjs'
 import { codeCommand, configFile } from './config-file.mjs'
-import { origin, warning, access } from './settings.mjs'
+import { origin, warning, access, profile } from './settings.mjs'
 import { spawnSync } from 'node:child_process'
 import { emitKeypressEvents } from 'node:readline'
 const tty = process.stdin.isTTY && process.stdout.isTTY
+const mode = profile.TUNNEL === 'none' ? 'none (external HTTPS)' : profile.TUNNEL
 const url = origin + '/mcp'
 const settings = 'https://gemini.google.com/customize/connectors?mcp_url=' + encodeURIComponent(url)
 const paint = (color, s) =>
@@ -38,17 +39,13 @@ export function terminal(config, auth) {
   box('GeminiPro settings', [
     workspace,
     ['Config', configFile],
-    ['Tunnel', 'none (external HTTPS)'],
+    ['Tunnel', mode],
     ['Port', config.port],
     ['Mode', 'agent'],
     transcript,
     ['Auth', 'OAuth 2.1 + PKCE'],
     list
   ])
-  if (process.argv[2] === 'status') {
-    status()
-    process.exit(0)
-  }
   box('GeminiPro start', [
     workspace,
     list,
@@ -56,10 +53,10 @@ export function terminal(config, auth) {
     transcript,
     ['Bash runtime', config.bashRuntime],
     ['Local URL', local],
-    ['Tunnel', 'none (external HTTPS)']
+    ['Tunnel', mode]
   ])
   console.log(paint(36, '..') + ' Starting local MCP server')
-  return (listener, pin) => {
+  return (shutdown, pin) => {
     console.log(paint(32, 'OK') + ' Local MCP ready at ' + local + '\n')
     console.log(paint(1, 'GeminiPro ready'))
     console.log(
@@ -70,13 +67,15 @@ export function terminal(config, auth) {
         '\n  Transcript bash=' +
         config.bashTranscript
     )
-    console.log('  Connector  public HTTPS (external HTTPS)\n  Server URL ' + url)
+    if (profile.TUNNEL === 'cloudflare') console.log('临时地址改变后需在 Gemini 重新关联。')
+    console.log('  Connector  ' + mode + '\n  Server URL ' + url)
     status()
     if (!tty) return
     console.log('  Owner PIN  ' + paint(1, pin) + '  (本机一次性授权码)')
     console.log(
       '\nNext: 已关联可直接使用。首次关联按 Enter 打开 Gemini，当前授权码可用 ' +
         codeCommand +
+        (profile.TUNNEL === 'cloudflare' ? ' --tunnel cloudflare --port ' + config.port : '') +
         ' 查看。'
     )
     console.log('' + warning + '仅批准你本人发起的连接。')
@@ -89,8 +88,7 @@ export function terminal(config, auth) {
       if (k.name === 'q' || (k.ctrl && k.name === 'c')) {
         restore()
         process.stdin.pause()
-        listener.close(() => process.exit(0))
-        setTimeout(() => process.exit(0), 2000).unref()
+        shutdown()
       } else if (k.name === 'o') {
         console.log('  Local URL  ' + local)
         status()

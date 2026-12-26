@@ -54,11 +54,10 @@ jobs:
 
           \`\`\`bash
           npm install -g https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/geminipro.tgz
-          geminipro init
-          geminipro start
+          geminipro setup
           \`\`\`
 
-          使用自己的 HTTPS 域名，转发全部路径到本机。默认只读，工具返回的数据会发送给 Gemini。完整 Bash 拥有当前用户的系统权限。
+          新用户可选 Cloudflare Quick 试用。已有固定域名和系统隧道选 External HTTPS，旧配置可直接运行 \`geminipro start\`。用 \`geminipro doctor\` 验证转发。默认只读，工具返回的数据会发送给 Gemini。完整 Bash 拥有当前用户的系统权限。
 
           [中文指南](https://github.com/$GH_REPO/tree/$GITHUB_REF_NAME#快速开始) · [English](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/README.en.md) · [安全说明](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/SECURITY.md)
           EOF_NOTES

@@ -1,23 +1,16 @@
-import { parseEnv } from 'node:util'
-import { existsSync, readFileSync, mkdirSync, realpathSync, readdirSync, statSync } from 'node:fs'
+import { readProfile, validate, expand } from './profile.mjs'
+import { existsSync, mkdirSync, realpathSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve, sep, delimiter, parse, isAbsolute, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { checkState, contains } from './platform.mjs'
-import { configFile as file, parseOrigin } from './config-file.mjs'
-const local = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {}
-const setting = (name, def) => process.env['GEMINIPRO_' + name] ?? local[name] ?? def
-export const origin = parseOrigin(setting('PUBLIC_ORIGIN', ''))
+import { parseOrigin, configFile } from './config-file.mjs'
+export const profile = validate(readProfile())
+const setting = (key, def) => profile[key] ?? def
+export let origin = profile.TUNNEL === 'cloudflare' ? '' : profile.PUBLIC_ORIGIN
 export const port = Number(setting('PORT', 8787))
 export const access = setting('ACCESS', 'read')
-if (
-  !Number.isInteger(port) ||
-  port < 1024 ||
-  port > 65535 ||
-  !['read', 'edit', 'full'].includes(access)
-)
-  throw Error('Expected PORT 1024–65535 and ACCESS read, edit or full')
 function directory(name, def) {
   const path = setting(name, def)
   const home = realpathSync(homedir())
@@ -33,14 +26,29 @@ function directory(name, def) {
   return real
 }
 const state = directory('STATE_DIR', '~/.local/state/geminipro')
-export const dir = pathToFileURL(state + sep)
+const statePath = profile.TUNNEL === 'cloudflare' ? resolve(state, 'quick') : state
+if (statePath !== state) {
+  const created = mkdirSync(statePath, { recursive: true, mode: 0o700 }) !== undefined
+  if (!contains(state, realpathSync(statePath))) throw Error('Invalid quick state directory')
+  checkState(statePath, created)
+}
+export const dir = pathToFileURL(statePath + sep)
 export const root = directory('PROJECTS_DIR', '~/geminipro-projects')
-export const projects = []
+export const projects = profile.PROJECTS.split(delimiter)
+  .filter(Boolean)
+  .map((p) => {
+    const path = realpathSync(expand(p))
+    if (!statSync(path).isDirectory()) throw Error('Not a project directory: ' + p)
+    return path
+  })
 for (const entry of readdirSync(root, { withFileTypes: true })) {
   if (!entry.isSymbolicLink() || entry.name.startsWith('.')) continue
   const path = resolve(root, entry.name)
   try {
-    if (statSync(path).isDirectory()) projects.push(realpathSync(path))
+    if (statSync(path).isDirectory()) {
+      const target = realpathSync(path)
+      if (!projects.includes(target)) projects.push(target)
+    }
   } catch (e) {
     if (e.code !== 'ENOENT') throw e
     console.warn('Skipping broken link:', entry.name)
@@ -59,7 +67,21 @@ for (const p of [root, ...projects]) {
 }
 export const bashPath = setting('BASH_EXECUTABLE', '')
 if (bashPath && !isAbsolute(bashPath)) throw Error('BASH_EXECUTABLE must be an absolute path')
-export const policy = JSON.stringify([origin, access, root, ...projects.sort()])
+for (const key of ['CLOUDFLARE_TOKEN_FILE', 'CLOUDFLARE_CONFIG', 'NGROK_CONFIG', 'CONFIG_FILE']) {
+  const file = key === 'CONFIG_FILE' ? configFile : expand(profile[key])
+  if (
+    file &&
+    [root, ...projects].some(
+      (p) => contains(p, file) || (existsSync(file) && contains(p, realpathSync(file)))
+    )
+  )
+    throw Error('凭据或配置文件不得位于项目内：' + key)
+}
+export let policy = JSON.stringify([origin, access, root, ...projects.sort()])
+export function bindOrigin(url) {
+  origin = parseOrigin(url)
+  policy = JSON.stringify([origin, access, root, ...projects])
+}
 export const warning = {
   read: 'Gemini 可以读取授权目录中的项目内容。请确认目录内没有敏感数据。',
   edit: 'Gemini 可以读取、创建和修改授权项目中的文件。请先备份重要内容。',

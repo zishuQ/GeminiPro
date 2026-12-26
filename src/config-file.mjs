@@ -1,18 +1,22 @@
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, isAbsolute } from 'node:path'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const repoEnv = fileURLToPath(new URL('../.env', import.meta.url))
 export const userEnv = join(homedir(), '.config', 'geminipro', 'config.env')
 // Only the source checkout's own .env is eligible. Never load from the caller's cwd.
-export const configFile = existsSync(repoEnv) ? repoEnv : userEnv
+const override = process.env.GEMINIPRO_CONFIG_FILE
+if (override && !isAbsolute(override))
+  throw Error('GEMINIPRO_CONFIG_FILE requires an absolute path')
+export const configFile = override || (existsSync(repoEnv) ? repoEnv : userEnv)
 export const codeCommand = existsSync(new URL('../scripts/build.mjs', import.meta.url))
   ? 'npm run code'
   : 'geminipro code'
 
 export function parseOrigin(input) {
-  if (!input || !URL.canParse(input)) throw Error('请运行 geminipro init 并填写公网 HTTPS 域名。')
+  if (!input || !URL.canParse(input))
+    throw Error('请运行 geminipro setup 选择隧道或填写公网 HTTPS 域名。')
   const site = new URL(input)
   if (
     site.protocol !== 'https:' ||
