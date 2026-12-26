@@ -14,6 +14,7 @@
   <a href="#在-gemini-中关联">网页端图解</a> ·
   <a href="#接入真实项目">项目配置</a> ·
   <a href="#操作权限">操作权限</a> ·
+  <a href="#保留原有关联升级">已有用户升级</a> ·
   <a href="docs/setup.md">网络与排障</a> ·
   <a href="docs/README.en.md">English</a>
 </p>
@@ -29,6 +30,8 @@ GeminiPro 是运行在你电脑上的 **MCP 服务**，通过公网 HTTPS 和 OA
 **先确认账号有入口。** 在电脑浏览器打开 [Gemini 关联应用](https://gemini.google.com/customize/connectors)，确认可以添加自定义应用。Google [当前列出的条件](https://support.google.com/gemini/answer/17209137?hl=en)包括年满 18 岁、位于美国、使用个人 Google 账号且开启历史记录，官方列出的支持语言为英语。下图来自能看到入口的中文界面，账号和界面版本可能有差异。
 
 ### 1. 安装 CLI
+
+已经用固定域名关联过 Gemini 的用户，可直接看[保留原有关联升级](#保留原有关联升级)。
 
 Windows、macOS、Linux 和 WSL 均可使用。准备 [Node.js 24+](https://nodejs.org/) 和 npm。查看 Git 差异需安装 Git，Windows 原生执行 Bash 需安装 [Git for Windows](https://gitforwindows.org/)。
 
@@ -183,7 +186,7 @@ ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 
 ## 日常使用与升级
 
-固定域名、配置和状态目录保持不变时，如果使用外部转发，先确保隧道在线。日常启动只需运行 `geminipro start`。普通重启会生成新 PIN，但会保留有效授权。刷新令牌连续 90 天未续期会失效，客户端撤销授权后也需要重新关联。
+日常启动只需运行 `geminipro start`。使用外部转发时，先确认现有隧道在线。普通重启会生成新 PIN，但会保留有效授权。刷新令牌连续 90 天未续期会失效，客户端撤销授权后也需要重新关联。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -198,7 +201,33 @@ ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 | `geminipro revoke` | 撤销当前实例的客户端注册与令牌 |
 | `geminipro --help` | 查看命令和配置文件路径 |
 
-**升级** · 停止服务，从[最新 Release](https://github.com/zishuQ/GeminiPro/releases/latest) 复制对应的安装命令，执行 `geminipro --version` 核对版本后重新启动。配置和授权存放在安装目录之外。
+### 保留原有关联升级
+
+适用于已安装正式版 CLI、使用固定 HTTPS 地址且刷新授权仍有效的用户。升级前先运行 `geminipro status`，核对域名、端口、工作目录、项目列表和权限。用 `geminipro --help` 找到配置文件，备份配置和 `STATE_DIR` 时请妥善保护其中的凭据。
+
+1. 在运行 GeminiPro 的终端按 `q` 退出。若使用后台服务，只停止 GeminiPro。保留已有的 Cloudflare Tunnel、反向代理和 TUN 设置。
+2. 用原来的系统账号和 npm 安装位置升级。下面的命令从 [GitHub 最新正式版](https://github.com/zishuQ/GeminiPro/releases/latest) 下载安装包。
+
+```bash
+npm install -g --prefer-online https://github.com/zishuQ/GeminiPro/releases/latest/download/geminipro.tgz
+geminipro --version
+geminipro status
+```
+
+3. 确认版本已更新、原来的项目和授权仍在，再用原启动脚本或 `geminipro start` 启动。已有系统隧道的配置应为 `TUNNEL=none`，无需重跑 `setup`。
+4. 在另一个终端运行 `geminipro doctor`，确认本机与公网检查都通过。回到原来的 Gemini 应用，请它调用 `list_workspaces` 核对项目，无需先删除应用。
+
+| 升级时遇到的情况 | 怎么处理 |
+| --- | --- |
+| 出现新的 Owner PIN | 每次启动都会更新 PIN。`status` 显示刷新授权有效时，可直接沿用原来的关联 |
+| 版本号没变 | 用 `type -a geminipro` 或 PowerShell 的 `Get-Command geminipro -All` 检查同名命令。自定义脚本若固定指向旧版本，还需更新脚本内的程序路径 |
+| 提示未关联 | 启动前先核对 `PORT`、`STATE_DIR` 和运行账号。端口或状态目录不同会打开另一份授权库 |
+| 域名、访问模式、主目录或项目范围变了 | 先确认变更符合预期。用新范围启动会使旧授权失效，需重新关联。Quick 临时地址变化也需重新关联 |
+
+> [!IMPORTANT]
+> 早期自建脚本可能使用缺少权限范围记录的旧授权库。请先离线备份，并在副本上验证兼容性。直接用新版启动可能清除旧授权。不要把 SQLite 文件、令牌或 PIN 发到 Issue。
+
+### 停用与排障
 
 **停用** · 已开登录自启的用户先运行 `geminipro autostart uninstall`。停止服务，运行 `geminipro revoke`，在 Gemini 解除关联并关闭公网路由。卸载命令为 `npm uninstall -g geminipro`。
 

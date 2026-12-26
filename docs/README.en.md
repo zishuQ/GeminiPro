@@ -71,6 +71,22 @@ The default `ACCESS=read` exposes ten tools. `edit` adds writes and patches. `fu
 
 ![Review the tool and choose whether to allow once or always](images/confirm.jpg)
 
-Press Q to stop GeminiPro and its own tunnel. Optional login startup for stable addresses uses `geminipro autostart install`, `status` and `uninstall`. Remove the login entry before uninstalling the CLI. Upgrade using the installation command from the [latest release](https://github.com/zishuQ/GeminiPro/releases/latest), then restart. To retire the service, stop it, run `geminipro revoke`, unlink the app in Gemini and remove the public route. Uninstall with `npm uninstall -g geminipro`.
+Press Q to stop GeminiPro and its own tunnel. Optional login startup for stable addresses uses `geminipro autostart install`, `status` and `uninstall`. Remove the login entry before uninstalling the CLI.
+
+### Upgrade an existing connection
+
+For an official CLI installation with a stable hostname, check `geminipro status` before upgrading. Stop GeminiPro and privately back up the configuration and state directory. Keep any external tunnel running. Use the same OS account and npm installation prefix.
+
+```bash
+npm install -g --prefer-online https://github.com/zishuQ/GeminiPro/releases/latest/download/geminipro.tgz
+geminipro --version
+geminipro status
+```
+
+Check the original port, state directory, public origin, access mode and project list **before starting**. A different port or state directory selects a different database. Starting with a different origin or scope invalidates previous grants. Older custom builds may lack a scope binding. Verify those databases offline on a copy first.
+
+Start with your existing script or `geminipro start`. If the script pins a version, update its executable path. For an existing proxy, keep `TUNNEL=none`. Run `geminipro doctor` in another terminal and try `list_workspaces` in the existing Gemini app. A new startup PIN is expected. Valid refresh grants survive a normal upgrade.
+
+To retire the service, stop it, run `geminipro revoke`, unlink the app in Gemini and remove the public route. Uninstall with `npm uninstall -g geminipro`.
 
 Independent MIT project based on [CodexPro](https://github.com/rebel0789/codexpro) 0.30.2. See the [setup and testing guide](setup.md) and [security notes](../SECURITY.md) in Chinese.
