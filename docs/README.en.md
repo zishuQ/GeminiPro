@@ -65,6 +65,16 @@ Create a text file with a unique line in the workspace. Ask Gemini to read it by
 
 > @GeminiPro Open the current workspace and read probe.txt. Return only its exact contents. Do not run commands.
 
+### Will Gemini ask for the PIN again?
+
+With a stable URL and an unchanged authorization scope, you can normally keep using the original app after a restart, even when the terminal shows a new PIN.
+
+Access tokens last **one hour**. Gemini can refresh them automatically. Each successful refresh replaces the old refresh token and starts a new **90-day** window. Reconnect if the grant expires or is revoked, the Quick URL changes, or you change the workspace or permissions.
+
+**Gemini Web test on v0.4.3** · After the access token expired naturally, the original app refreshed it without a PIN and read files from two projects. All 11 lines matched the local files. The service logged no forwarding-header warnings and the tunnel returned no HTTP 429 responses.
+
+To verify your connection, check the local grant with `geminipro status`. After expiry, ask the same app to read a fresh test file. Compare the result with the file and look for `OK Google OAuth 令牌已签发` in the service terminal.
+
 ## Projects, permissions and updates
 
 Edit `~/.config/geminipro/config.env` to set `PROJECTS_DIR` to one dedicated project, such as `D:/work/my-project` or `~/work/my-project`. For several projects, run `geminipro settings set --project ~/work/web --project ~/work/api` or add top-level directory symlinks or Windows junctions. `--clear-projects` clears only the explicit list. Run `geminipro status` to check the targets. Changes to the public origin, access mode, workspace or linked targets require a restart and relinking. Normal restarts retain valid grants.
