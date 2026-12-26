@@ -36,32 +36,107 @@ GeminiPro 是运行在你电脑上的 **MCP 服务**，通过公网 HTTPS 和 OA
 Windows、macOS、Linux 和 WSL 均可使用。准备 [Node.js 24+](https://nodejs.org/) 和 npm。查看 Git 差异需安装 Git，Windows 原生执行 Bash 需安装 [Git for Windows](https://gitforwindows.org/)。
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.3/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.4/geminipro.tgz
 geminipro --version
 ```
 
-应输出 `0.4.3`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.4.3) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
+应输出 `0.4.4`。这条命令安装的是 [GitHub Release](https://github.com/zishuQ/GeminiPro/releases/tag/v0.4.4) 提供的预构建包。PowerShell 如果拦截脚本，可使用 `npm.cmd` 和 `geminipro.cmd`。
 
-> **v0.4.3** 改进了反向代理下的 OAuth 限流和公网检查。新建隧道时若遇到短暂断连，启动检查会自动重试，最多等待 60 秒。看到 `OK Public HTTPS` 就可以继续关联。已有固定域名的用户可[保留原有关联升级](#保留原有关联升级)。
+> **v0.4.4** 支持提前安装 cloudflared。一般用户直接跟着向导操作即可。安装 GeminiPro 本身不会创建隧道或修改系统网络设置。
 
 ### 2. 选择公网入口
 
-在同一个终端启动向导。它会让你选连接方式、工作目录、端口和权限。核对后输入 `y` 保存并启动。只想写配置可以用 `geminipro setup --no-start`。
+**第一次用，没买域名？** 运行下面这条命令，选 **1**。安装后直接输入 `geminipro` 也可以，首次在交互终端运行会打开向导。
 
 ```bash
 geminipro setup
 ```
 
-| 你的情况 | 向导选项 | 需要准备什么 |
+| 向导选项 | 适合谁 | 谁负责启动公网入口 |
 | --- | --- | --- |
-| 第一次试用，没有域名 | **1 · Cloudflare Quick** | 无需 Cloudflare 账号，自动获取临时 HTTPS 地址 |
-| 已有固定域名和常驻隧道或反向代理 | **5 · External HTTPS** | 填自己的 HTTPS 地址，不带 `/mcp`。原有服务继续负责转发 |
-| 有固定 Cloudflare 隧道，希望随 CLI 启停 | **2 · Cloudflare Named** | 已配置的域名和路由，以及 Token 文件或本地隧道配置 |
-| 使用其他服务 | **3 · ngrok** 或 **4 · Tailscale Funnel** | 安装并登录对应客户端，准备可用的公网主机名 |
+| **1 · Cloudflare Quick** | 想马上试用，没有域名或 Cloudflare 账号 | GeminiPro 自动准备 cloudflared 并申请临时地址 |
+| **2 · Cloudflare Named** | 有自己的域名，希望退出 GeminiPro 时一起关闭隧道 | GeminiPro 启动你创建好的固定隧道 |
+| **3 · ngrok** | 已有 ngrok 账号，想用分配的开发域名 | GeminiPro 启动本机已登录的 ngrok |
+| **4 · Tailscale Funnel** | 电脑已加入 Tailscale，允许公开服务 | GeminiPro 通过本机 Tailscale 发布 HTTPS |
+| **5 · External HTTPS** | 已有常驻 Cloudflare Tunnel、Nginx 或其他反向代理 | 现有服务继续转发，GeminiPro 只启动本地 MCP |
 
-**第一次试用**建议选 1，使用默认的 `~/geminipro-projects` 和 `read`。缺少 cloudflared 时会下载固定版本，核对 SHA-256 后放入用户目录。临时地址变化后，需要在 Gemini 更新地址并重新关联。日常使用推荐[固定域名](docs/setup.md#固定域名)。
+**点开与你的情况对应的一项即可。** 以下示例使用本地端口 `8787`。向导里的公网地址填网站根地址，Gemini 网页里才填带 `/mcp` 的 **Server URL**。
 
-**已有 Cloudflare 系统服务**选 5。将独立域名的**全部路径**转发至 `http://127.0.0.1:8787`，OAuth 注册和授权也要经过这个入口。旧配置没有 `TUNNEL` 时自动沿用此方式，直接 `geminipro start` 即可。GeminiPro 不会启动第二个 cloudflared，也不会改 DNS、系统服务或 TUN 设置。
+<details>
+<summary><strong>1 · Cloudflare Quick</strong>　不注册账号，先读一个测试文件</summary>
+
+1. 在向导中输入 `1`，主工作目录先用默认的 `~/geminipro-projects`。第一次测试请确认其中没有私密文件或指向其他项目的链接。
+2. 本地端口和权限直接回车，使用 `8787` 和 `read`。核对目录和额外项目，输入 `y`。
+3. 缺少 cloudflared 时，GeminiPro 会下载对应平台的官方版本，核对 SHA-256 后放到用户目录。无需自己运行 cloudflared。
+4. 看到 `OK Public HTTPS` 后按 Enter 打开 Gemini，或复制终端显示的 `https://随机名称.trycloudflare.com/mcp`。保留这个终端窗口。
+
+按 `q` 会关闭临时隧道。下次启动若地址变了，需要用新地址重新关联。希望长期保留同一个地址，可选 2 或 5。
+
+</details>
+
+<details>
+<summary><strong>2 · Cloudflare Named</strong>　用自己的域名，由 GeminiPro 启停隧道</summary>
+
+如果操作系统已经在运行同一条隧道，直接选 **5**。以下步骤适合还没有运行连接器的用户。
+
+1. 将域名接入 Cloudflare。在[控制台](https://dash.cloudflare.com/)打开 **Networking → Tunnels → Create a tunnel**，例如命名为 `geminipro`。用 GeminiPro 管理时，跳过安装常驻系统服务的命令。
+2. 打开隧道的 **Routes → Add route → Published application**。选择域名，子域填写 `mcp`，Path 留空。服务类型选 HTTP，目标填 `127.0.0.1:8787`。
+3. 在 **Overview → Tunnel token** 复制[隧道令牌](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/remote-tunnel-permissions/)。在项目外新建一个仅自己可读的纯文本文件，例如 `~/geminipro-token.txt`，只保存令牌本身。不要把安装命令或令牌粘贴到向导里。
+4. 向导选 `2`，输入刚才配置的公网地址，例如 `https://mcp.example.org`。Token 文件路径填 `~/geminipro-token.txt`。选择工作目录、端口 `8787`、权限 `read`，输入 `y`。
+5. 等控制台显示 **Healthy**，终端出现 `OK Public HTTPS`，在 Gemini 里使用自己的 `https://mcp.example.org/mcp`。
+
+已有本地管理的 YAML 或隧道名称？参阅[本地隧道配置示例](docs/setup.md#固定域名)。CLI 能准备连接器，域名、路由和隧道仍需在 Cloudflare 配好。
+
+</details>
+
+<details>
+<summary><strong>3 · ngrok</strong>　用账号自带的开发域名</summary>
+
+1. [安装 ngrok](https://ngrok.com/download)，打开[账号的 Authtoken 页面](https://dashboard.ngrok.com/get-started/your-authtoken)，在自己的终端运行页面提供的 `ngrok config add-authtoken` 命令。不要分享含令牌的命令。
+2. 运行 `ngrok config check` 检查配置。在 [Domains](https://dashboard.ngrok.com/domains) 找到账号分配的 Dev Domain，例如 `your-name.ngrok-free.dev`。
+3. 向导选 `3`，填自己的 `https://your-name.ngrok-free.dev`。选择目录、端口和权限，输入 `y`。GeminiPro 会启动 ngrok，无需另外运行 `ngrok http`。
+4. 等 `OK Public HTTPS`。若提示域名已占用，检查是否已有 ngrok 进程发布同一地址。希望沿用它时选 5。
+
+</details>
+
+<details>
+<summary><strong>4 · Tailscale Funnel</strong>　用设备的 ts.net 地址</summary>
+
+1. [安装并登录 Tailscale](https://tailscale.com/download)。运行 `tailscale status` 确认本机已连接，再用 `tailscale funnel status` 查看现有发布规则。
+2. **Funnel 会向公网开放服务。** 首次启用前确认本机 `8787` 和设备公网 HTTPS 端口没有其他服务占用。运行 `tailscale funnel 8787`，按[官方说明](https://tailscale.com/docs/features/tailscale-funnel)在浏览器确认权限。记下终端显示的 `https://设备名.网络名.ts.net`，按 Ctrl+C 停止这次临时转发。
+3. 向导选 `4`，输入刚记下的完整 HTTPS 地址。选择目录、本地端口 `8787` 和权限，输入 `y`。如组织禁止 Funnel，需由管理员先开放权限。
+4. 确认终端显示 `OK Public HTTPS`。只有私网设备能访问的 Tailscale Serve 地址不能供 Gemini 网页端使用。
+
+</details>
+
+<details>
+<summary><strong>5 · External HTTPS</strong>　已有常驻隧道或反向代理</summary>
+
+1. 保持原来的隧道和代理运行。将独立域名的**全部路径**转发到 `http://127.0.0.1:8787`。Cloudflare 的 Published application 路由中 Path 留空，OAuth 发现、注册和授权也需要经过这个入口。
+2. 首次配置选 `5`，填自己的 `https://mcp.example.org`，选择目录和权限。本地端口要与代理目标一致。输入 `y` 后只启动本机服务，沿用原有 DNS、TUN 和系统隧道。
+3. 在另一个终端运行 `geminipro doctor`，检查本机和公网。若只有本机通过，请核对[回源地址和代理规则](docs/setup.md#验证公网入口)。
+
+已保存 `TUNNEL=none` 和固定域名的用户，直接沿用原启动脚本或运行 `geminipro start`。旧版固定域名配置未写 `TUNNEL` 时也默认使用此方式。
+
+</details>
+
+**以后怎么启动？** 向导确认后默认已经启动，无需再开一个实例。按 `q` 停止。以后在同一系统账号下运行以下命令，复用已保存的配置。
+
+```bash
+geminipro start
+```
+
+<details>
+<summary>现在只想提前下载 cloudflared，或者先配好、稍后再启动</summary>
+
+下面两种做法任选其一。首次直接用向导的用户可跳过。
+
+- **只预装**。运行 `geminipro install-cloudflared`。下载并校验固定版本，显示安装路径，不改配置、不开端口。之后运行 `geminipro setup`。
+- **先配好**。运行 `geminipro setup --no-start`。选 1 或 2 时默认检查并准备 cloudflared，保存配置后退出。需要时运行 `geminipro start`。
+
+不允许自动下载时，使用 `geminipro setup --no-start --no-install-cloudflared`。已有客户端可以用 `--cloudflared` 指定绝对路径。[安装位置和平台说明](docs/setup.md#临时测试)
+
+</details>
 
 ### 3. 检查连接
 
@@ -205,7 +280,8 @@ ln -s "$HOME/work/my-project" "$HOME/geminipro-projects/my-project"
 
 | 命令 | 用途 |
 | --- | --- |
-| `geminipro setup` | 首次设置或修改配置，确认后启动 |
+| `geminipro setup` | 首次设置或修改配置，确认后启动。加 `--no-start` 只做准备 |
+| `geminipro install-cloudflared` | 提前下载并校验连接器，无需先配置域名 |
 | `geminipro doctor` | 检查本机、OAuth 和公网转发。加 `--local` 只查本机 |
 | `geminipro settings set --project PATH` | 追加项目，可重复指定 |
 | `geminipro autostart status` | 查看[登录自启](docs/setup.md#登录自启)，默认关闭 |

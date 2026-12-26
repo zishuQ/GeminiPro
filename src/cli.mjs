@@ -2,13 +2,14 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { createInterface } from 'node:readline/promises'
-import { configFile, parseOrigin } from './config-file.mjs'
+import { cliCommand, configFile, parseOrigin } from './config-file.mjs'
 import { apply, readProfile, validate, save, wizard, optionNames } from './profile.mjs'
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
 const help = `GeminiPro ${version} · Gemini Web MCP
 
-  geminipro setup [--no-start]          配置向导，保存后默认启动
+  geminipro setup [--no-start]          配置向导，准备所选连接器，默认立即启动
+  geminipro install-cloudflared         单独预装 cloudflared，不启动服务、不修改配置
   geminipro init [https://your-domain]   保留兼容的外部 HTTPS 只读配置
   geminipro start [--tunnel MODE]        前台运行，默认复用配置
   geminipro quick                      临时运行 Cloudflare Quick
@@ -82,6 +83,19 @@ async function main() {
   let [command = 'start', arg] = positionals
   if (positionals.length > 2 || (arg && !['init', 'settings', 'autostart'].includes(command)))
     throw Error(help)
+  if (command === 'install-cloudflared') {
+    if (Object.keys(args).length)
+      throw Error('单独预装请运行 ' + cliCommand + ' install-cloudflared，不带其他参数。')
+    const { cloudflared } = await import('./cloudflared.mjs')
+    const file = await cloudflared({ forceInstall: true })
+    console.log('OK cloudflared · ' + file)
+    console.log(
+      existsSync(configFile)
+        ? '已有配置，启动请运行 ' + cliCommand + ' start'
+        : '首次配置请运行 ' + cliCommand + ' setup'
+    )
+    return
+  }
   if (command === 'init') return init(arg)
   if (command === 'settings') {
     if (arg === 'set') {
@@ -100,8 +114,33 @@ async function main() {
     command = 'status'
   }
   if (command === 'autostart') return (await import('./autostart.mjs')).autostart(arg || 'status')
+  if (
+    command === 'start' &&
+    process.stdin.isTTY &&
+    process.stdout.isTTY &&
+    !existsSync(configFile) &&
+    !Object.keys(args).length &&
+    !Object.keys(process.env).some(
+      (key) => key.startsWith('GEMINIPRO_') && key !== 'GEMINIPRO_CONFIG_FILE'
+    )
+  )
+    command = 'setup'
   if (command === 'setup') {
-    if (!(await wizard(readProfile(false), args)) || args['no-start']) return
+    const saved = await wizard(readProfile(false), args)
+    if (!saved) return
+    console.log(
+      (args['no-start'] ? '尚未启动。启动命令' : '下次启动') + '  ' + cliCommand + ' start'
+    )
+    console.log('启动后在另一个终端检查  ' + cliCommand + ' doctor')
+    if (saved.TUNNEL === 'cloudflare')
+      console.log('Quick 地址可能随重启变化。请使用本次启动显示的 Server URL。')
+    if (args['no-start']) {
+      if (saved.TUNNEL.startsWith('cloudflare') && saved.AUTO_INSTALL === 'true') {
+        const { tunnelBinary } = await import('./tunnel.mjs')
+        console.log('OK cloudflared · ' + (await tunnelBinary(saved, true)))
+      }
+      return
+    }
     command = 'start'
   } else if (['stable', 'ngrok', 'tailscale', 'quick'].includes(command)) {
     args.tunnel = command

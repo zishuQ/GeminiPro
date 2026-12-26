@@ -49,7 +49,11 @@ export async function tunnelBinary(p, install) {
       allowInstall: install && p.AUTO_INSTALL === 'true'
     })
   const exe = executable(p.TUNNEL, expand(p[p.TUNNEL.toUpperCase() + '_BIN']))
-  if (!exe) throw Error('请安装 ' + p.TUNNEL + ' 并先完成登录或授权。')
+  if (!exe) {
+    const url =
+      p.TUNNEL === 'ngrok' ? 'https://ngrok.com/download' : 'https://tailscale.com/download'
+    throw Error('请先安装并登录 ' + p.TUNNEL + '（' + url + '），并确认终端能找到该命令。')
+  }
   return exe
 }
 export function quickURL(output) {
@@ -127,6 +131,7 @@ export function startProcess(exe, args, quick, lost, timeout = 45000) {
 export async function launch(p, lost) {
   const args = tunnelArgs(p)
   const exe = await tunnelBinary(p, true)
+  if (p.TUNNEL.startsWith('cloudflare')) console.log('OK cloudflared · ' + exe)
   console.log('Opening ' + p.TUNNEL + ' tunnel…')
   return startProcess(exe, args, p.TUNNEL === 'cloudflare', lost)
 }

@@ -57,6 +57,19 @@ geminipro start
 
 推荐用独立子域名，例如 `mcp.example.com`。为它配置可信 HTTPS 证书，保留请求方法、请求体、Origin、Authorization、WWW-Authenticate 和响应状态码。关闭缓存，避免在 OAuth 接口前插入额外的网页登录或验证码。不要把端口绑定到所有网卡。
 
+### 提前准备 cloudflared
+
+选 Quick 或 Named 时，向导会在确认后准备所需的 cloudflared。选 ngrok、Tailscale Funnel 或 External HTTPS 时不会下载或启动 cloudflared。没有必要在 npm 安装阶段为每台机器都装一份。
+
+| 想做什么 | 运行命令 | 下一步 |
+| --- | --- | --- |
+| 只安装或重新下载固定版本 | `geminipro install-cloudflared` | 记下输出的路径，首次运行 `geminipro setup` |
+| 先保存配置，暂不开端口 | `geminipro setup --no-start` | 准备好后用 `geminipro start` |
+| 离线保存配置 | `geminipro setup --no-start --no-install-cloudflared` | 手动安装后用 `geminipro start --cloudflared 绝对路径` |
+| 恢复自动下载 | `geminipro settings set --install-cloudflared` | 用 `geminipro start` 启动 |
+
+预装命令只写入用户缓存，不修改系统 PATH 或隧道配置。如果机器上有多个版本，向导可以用 `geminipro setup --cloudflared 绝对路径` 固定要使用的文件。看到 `Saved` 后即使下载失败，配置也已保存。检查 GitHub 连接后可直接运行 `geminipro start` 重试。校验失败时不要手动执行未通过验证的文件。
+
 ### 临时测试
 
 第一次运行 `geminipro setup` 选择 1。也可以用下列命令只试一次，已有配置不会被覆盖。请使用空的专用目录，已有配置中的额外项目仍会生效，除非加上 `--clear-projects`。
@@ -65,7 +78,7 @@ geminipro start
 geminipro quick --root ~/geminipro-demo --clear-projects --access read --port 8788
 ```
 
-程序先占用本地回环端口，再启动 [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)，从子进程读取临时地址并设置 OAuth。无需登录 Cloudflare。按 `q` 退出，程序会停止本次启动的连接器。地址变化时需要更新 Gemini 应用并重新关联。Quick 的授权存在 `STATE_DIR/quick`，不影响相同端口的固定域名授权。使用临时参数时，管理命令也带上对应参数，例如 `geminipro doctor --tunnel cloudflare --port 8788`。
+启动时程序先占用本地回环端口，再启动 [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)，从子进程读取临时地址并设置 OAuth。无需登录 Cloudflare。按 `q` 退出，程序会停止本次启动的连接器。地址变化时需要更新 Gemini 应用并重新关联。Quick 的授权存在 `STATE_DIR/quick`，不影响相同端口的固定域名授权。使用临时参数时，管理命令也带上对应参数，例如 `geminipro doctor --tunnel cloudflare --port 8788`。
 
 程序按 `--cloudflared` 指定路径、PATH、用户缓存的顺序查找。缺少程序时，会从 [Cloudflare 官方 Release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) 下载适配的文件，在解压或执行前核对 SHA-256，安装到 `~/.local/share/geminipro/bin/2026.12.2`。Windows ARM 等缺少对应安装包的平台请自行安装并指定路径。`--no-install-cloudflared` 禁止下载，`--install-cloudflared` 重新允许下载。Quick 不提供稳定地址或可用性保证。如果已有 cloudflared 配置导致临时隧道启动失败，请保留原配置，选外部转发或使用独立环境。
 
@@ -73,7 +86,7 @@ geminipro quick --root ~/geminipro-demo --clear-projects --access read --port 87
 
 以 [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) 为例，先将域名接入 Cloudflare。以下名称以英文控制台为例。
 
-1. 进入 Cloudflare 控制台的 **Networking → Tunnels**，点击 **Create a tunnel**，填写隧道名称，例如 `geminipro`。已有隧道可跳到第 3 步。
+1. 进入 Cloudflare 控制台的 **Networking → Tunnels**，点击 **Create a tunnel**，填写隧道名称，例如 `geminipro`。已有隧道可跳到第 3 步。以下步骤采用系统服务管理连接器，希望随 GeminiPro 启停时，请参阅 [README 的第 2 项](../README.md#2-选择公网入口)。
 2. 选择本机操作系统，按控制台生成的命令安装并启动连接器，确认隧道在线。命令含私密令牌，切勿贴进聊天、Issue 或仓库。WSL 用户可将 cloudflared 与 GeminiPro 运行在同一发行版。
 3. 在隧道中打开 **Routes → Add route → Published application**。选择域名，子域填 `mcp`，**Path 留空**。Service URL 填 `http://127.0.0.1:8787`。若界面将协议和地址分开，选 HTTP，地址只填 `127.0.0.1:8787`。
 4. 保存后，在 `geminipro setup` 选择 5，输入完整公网地址（例如 `https://mcp.example.org`）并确认启动。Gemini 表单使用终端里的完整 **Server URL**，示例为 `https://mcp.example.org/mcp`。示例域名请换成自己的。

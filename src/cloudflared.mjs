@@ -102,8 +102,18 @@ export async function cloudflared({ path, allowInstall = true, forceInstall = fa
   if (!allowInstall) throw Error('找不到 cloudflared。请安装或指定 --cloudflared 绝对路径。')
   const { name, url, hash } = asset()
   console.log('Downloading cloudflared ' + version + ' · ' + name)
-  const response = await fetch(url, { signal: AbortSignal.timeout(120000) })
-  const bytes = await verifiedBytes(response, hash)
+  let bytes
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(120000) })
+    bytes = await verifiedBytes(response, hash)
+  } catch (e) {
+    throw Error(
+      'cloudflared 下载或校验失败（' +
+        (e.cause?.code || e.message) +
+        '）。请检查 GitHub 连接后重试，或手动安装官方客户端并指定 --cloudflared 绝对路径。',
+      { cause: e }
+    )
+  }
   mkdirSync(cache, { recursive: true, mode: 0o700 })
   const tmp = mkdtempSync(join(cache, 'install-'))
   try {

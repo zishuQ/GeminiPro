@@ -212,6 +212,12 @@ export async function wizard(p, args) {
       args.tunnel ?? (await ask('连接方式', existsSync(configFile) ? p.TUNNEL : 'cloudflare'))
     args.tunnel = modes[Number(choice) - 1] || choice
     const mode = apply(p, { tunnel: args.tunnel }).TUNNEL
+    if (mode === 'cloudflare') console.log('无需账号或域名。启动后使用本次分配的临时地址。')
+    if (mode === 'cloudflare-named')
+      console.log('先在 Cloudflare 配好域名和整站路由。系统已管理同一隧道时请返回并选择 5。')
+    if (mode === 'ngrok') console.log('先登录 ngrok，填写账号 Domains 页面分配的域名。')
+    if (mode === 'tailscale')
+      console.log('请先启用 Funnel，填写设备的 .ts.net 公网地址。端口可用 443、8443 或 10000。')
     if (mode !== 'cloudflare' && !args.hostname)
       args.hostname = await ask('公网 HTTPS 地址或主机名，不带 /mcp', p.PUBLIC_ORIGIN)
     if (
@@ -245,13 +251,21 @@ export async function wizard(p, args) {
       next.PROJECTS || '(none)'
     )
     console.log('默认包含工作目录下顶层非隐藏目录链接。工具结果会交给 Gemini。')
+    if (mode === 'cloudflare' || mode === 'cloudflare-named') {
+      if (next.AUTO_INSTALL === 'true')
+        console.log('确认后检查 cloudflared，缺少时自动下载到用户目录并校验 SHA-256。')
+      else console.log('cloudflared 自动下载已关闭。')
+    }
+    if (mode === 'none' || mode === 'cloudflare-named')
+      console.log('请确认整站转发到 http://127.0.0.1:' + next.PORT)
+    if (mode === 'none') console.log('沿用现有代理，GeminiPro 不管理隧道。')
     if (
       rl &&
       !/^(y|yes)$/i.test(await ask(args['no-start'] ? '保存配置？' : '保存配置并启动？', 'N'))
     )
       return false
     save(patch)
-    return true
+    return next
   } finally {
     rl?.close()
   }

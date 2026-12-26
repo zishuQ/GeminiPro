@@ -29,6 +29,7 @@ try {
         })
       : execFileSync(join(bin, 'geminipro'), args, { env, encoding: 'utf8' })
   assert.match(command('--help'), /geminipro init/)
+  assert.match(command('--help'), /geminipro install-cloudflared/)
   assert.equal(command('--version').trim(), pkg.version)
   assert.throws(() => command('init', 'http://not-https.example.test'))
   command('init', 'https://mcp.example.test')
@@ -38,6 +39,10 @@ try {
     /^PUBLIC_ORIGIN=https:\/\/mcp\.example\.test$/m
   )
   assert.match(command('status'), /GeminiPro settings/)
+  const output = command('setup', '--yes', '--no-start', '--tunnel', 'none')
+  assert.match(output, /geminipro start/)
+  assert.match(output, /geminipro doctor/)
+  assert.doesNotMatch(output, /Downloading cloudflared|OK cloudflared/)
   const cli = win
     ? join(prefix, 'node_modules', 'geminipro', 'src', 'cli.mjs')
     : join(bin, 'geminipro')

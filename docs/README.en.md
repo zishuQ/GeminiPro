@@ -11,26 +11,75 @@ Review uncommitted changes in Gemini Web. GeminiPro runs a self-hosted MCP serve
 Check [Google's custom app eligibility requirements](https://support.google.com/gemini/answer/17209137?hl=en) and open [Connected Apps](https://gemini.google.com/customize/connectors) first. You need the option to add a custom app, Node.js 24+ and npm. Install Git for diffs and Git Bash for shell commands on native Windows.
 
 ```bash
-npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.3/geminipro.tgz
+npm install -g https://github.com/zishuQ/GeminiPro/releases/download/v0.4.4/geminipro.tgz
 geminipro --version
 ```
 
 Use `npm.cmd` and `geminipro.cmd` in PowerShell if script execution is restricted. The command installs the prebuilt GitHub Release archive.
 
-> **v0.4.3** keeps separate OAuth rate limits per endpoint across all clients of a single instance. Forwarding headers do not affect the counters. The startup check retries transient network failures for up to 60 seconds. Keep existing stable-domain connections when [upgrading](#upgrade-an-existing-connection).
+> **v0.4.4** can prepare cloudflared during setup or in advance. Keep existing stable-domain connections when [upgrading](#upgrade-an-existing-connection).
 
 ## Connect your machine
 
-Run the wizard, check the workspace and access level, then enter `y` to save and start. Use `--no-start` to save without launching.
+Run `geminipro setup` once. On a fresh installation, entering `geminipro` in an interactive terminal also opens the wizard. Choose **1** for a first trial. Use an empty project directory, local port `8787`, and `read` access. Verify the project list and enter `y` to save and start.
 
-```bash
-geminipro setup
-```
+| Option | When to use it |
+| --- | --- |
+| **1 · Cloudflare Quick** | Try a temporary URL without an account |
+| **2 · Cloudflare Named** | Let GeminiPro run a tunnel on your own domain |
+| **3 · ngrok** | Use the dev domain assigned to your ngrok account |
+| **4 · Tailscale Funnel** | Publish your device's HTTPS address to the internet |
+| **5 · External HTTPS** | Reuse an existing proxy or always-on tunnel |
 
-- **1 · Cloudflare Quick** gives you a temporary URL without an account. Start with an empty `~/geminipro-projects` directory and read-only access. Missing cloudflared binaries are downloaded from a pinned official release and checked against SHA-256. A new URL requires relinking.
-- **5 · External HTTPS** reuses your existing proxy or service. Route **all paths** to `http://127.0.0.1:8787` and enter the origin without `/mcp`. Older profiles default to this mode. Run `geminipro start` as usual. This mode leaves cloudflared, DNS and TUN settings alone.
-- **2 · Cloudflare Named** starts an existing tunnel. Configure its public hostname and route first. Supply `--cloudflare-token-file PATH` or `--cloudflare-config PATH`. Avoid starting a duplicate connector for a tunnel already managed by the OS.
-- **3 · ngrok** and **4 · Tailscale Funnel** require their own installed and authorized client and a public hostname. See the [provider examples](setup.md#其他公网入口).
+Expand your option below. Enter the HTTPS origin **without** `/mcp` in the wizard. Use the full **Server URL** **with** `/mcp` in Gemini.
+
+<details>
+<summary><strong>1 · Cloudflare Quick</strong> — no domain required</summary>
+
+Choose `1` and accept the defaults after checking the workspace. GeminiPro downloads a missing cloudflared binary from an official release and verifies its SHA-256. Wait for `OK Public HTTPS`. Press Enter to open the connection page. Keep the terminal running. When a restart assigns a different URL, reconnect using the new address.
+
+</details>
+
+<details>
+<summary><strong>2 · Cloudflare Named</strong> — GeminiPro runs the connector</summary>
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Networking → Tunnels → Create a tunnel**. Skip installing a permanent connector. If one already runs, use option 5.
+2. Select **Routes → Add route → Published application**. Pick a hostname, leave Path blank and point HTTP to `127.0.0.1:8787`.
+3. Copy the [tunnel token](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/remote-tunnel-permissions/) from **Overview → Tunnel token** into a private text file outside your workspace. Store only the token.
+4. Choose `2`. Enter your HTTPS origin and the file path, such as `~/geminipro-token.txt`. Keep the port consistent with the route. After startup, check for **Healthy** in Cloudflare and `OK Public HTTPS` locally.
+
+</details>
+
+<details>
+<summary><strong>3 · ngrok</strong> — use your dev domain</summary>
+
+[Install ngrok](https://ngrok.com/download) and follow the private [authtoken instructions](https://dashboard.ngrok.com/get-started/your-authtoken). Run `ngrok config check`. Find your assigned dev domain under [Domains](https://dashboard.ngrok.com/domains). Choose `3`, enter its HTTPS URL and confirm. GeminiPro runs the agent. If you already run it separately, choose 5.
+
+</details>
+
+<details>
+<summary><strong>4 · Tailscale Funnel</strong> — publish a device URL</summary>
+
+[Install Tailscale](https://tailscale.com/download) and sign in. Check `tailscale status` and `tailscale funnel status`. Funnel is public. With the local and public ports free, run `tailscale funnel 8787` to [enable Funnel](https://tailscale.com/docs/features/tailscale-funnel). Approve the prompt, note the HTTPS URL ending in `.ts.net`, then press Ctrl+C. Choose `4`, enter that URL and confirm. Wait for `OK Public HTTPS`.
+
+</details>
+
+<details>
+<summary><strong>5 · External HTTPS</strong> — keep your existing connector running</summary>
+
+Forward **all paths** on a dedicated hostname to `http://127.0.0.1:8787`, including OAuth discovery and registration. Choose `5` and enter your HTTPS origin. Match the local port to the proxy target. Run `geminipro doctor` in a second terminal. Existing profiles with `TUNNEL=none` or an older fixed-domain configuration can keep using their original launcher.
+
+</details>
+
+**Next time**, run `geminipro start` with the same OS account. The wizard already started the first session unless you chose `--no-start`.
+
+<details>
+<summary>Optional preinstallation or setup without launching</summary>
+
+- `geminipro install-cloudflared` downloads and verifies the pinned client without opening a tunnel or writing configuration. Then run `geminipro setup`.
+- `geminipro setup --no-start` saves your choices and prepares cloudflared for options 1 and 2. Use `--no-install-cloudflared` to disable downloads. Run `geminipro start` when ready.
+
+</details>
 
 Wait for `OK Public HTTPS` or run `geminipro doctor` in another terminal. It checks local and public OAuth metadata and verifies that anonymous MCP access returns 401. Use `geminipro doctor --local` for local checks only.
 

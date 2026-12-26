@@ -33,6 +33,23 @@ def exercise(home):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = str(sock.getsockname()[1])
+    # A bare invocation with no profile must ask before saving or launching.
+    master, slave = pty.openpty()
+    first = subprocess.Popen([node, cli], cwd=home, env=env, stdin=slave, stdout=slave, stderr=slave)
+    os.close(slave)
+    try:
+        buffer = b""
+        for hint, value in [("连接方式", "1"), ("主工作目录", ""), ("本地端口", port),
+                            ("权限 read", "read"), ("保存配置并启动", "n")]:
+            buffer = expect(master, buffer, hint)
+            os.write(master, (value + "\r").encode())
+        assert first.wait(timeout=10) == 0
+        assert not (home / "settings.env").exists()
+    finally:
+        if first.poll() is None:
+            first.kill()
+            first.wait()
+        os.close(master)
     url = "https://temporary-local-test.trycloudflare.com"
     (home / "tunnel").write_text(
         "const fs = require('node:fs')\n"
@@ -57,7 +74,7 @@ def exercise(home):
         ]:
             buffer = expect(master, buffer, hint)
             os.write(master, (value + "\r").encode())
-        for hint in ["GeminiPro ready", "Owner PIN", "q quit"]:
+        for hint in ["下次启动", " doctor", "OK cloudflared", "GeminiPro ready", "Owner PIN", "q quit"]:
             buffer = expect(master, buffer, hint)
         os.write(master, b"u")
         expect(master, buffer, url + "/mcp")

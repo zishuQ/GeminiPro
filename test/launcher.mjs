@@ -49,6 +49,53 @@ const url = 'https://my-test.trycloudflare.com'
 const stop = join(home, 'stop')
 let child, done
 try {
+  assert.match(run('--help'), /geminipro install-cloudflared/)
+  assert(!existsSync(config))
+  const prepared = run(
+    'setup',
+    '--yes',
+    '--no-start',
+    '--tunnel',
+    'quick',
+    '--cloudflared',
+    process.execPath
+  )
+  assert.match(prepared, /OK cloudflared/)
+  assert.match(prepared, /启动命令.* start/)
+  assert.match(prepared, / doctor/)
+  assert(!existsSync(join(home, 'starts')))
+  assert.equal(saved().TUNNEL, 'cloudflare')
+  const noBinary = join(home, 'missing-file')
+  for (const [mode, hostname] of [
+    ['ngrok', 'sample.ngrok-free.dev'],
+    ['tailscale', 'sample.tailnet.ts.net'],
+    ['none', 'fixed.example.test']
+  ]) {
+    const out = run(
+      'setup',
+      '--yes',
+      '--no-start',
+      '--tunnel',
+      mode,
+      '--hostname',
+      hostname,
+      '--cloudflared',
+      noBinary
+    )
+    assert.equal(saved().TUNNEL, mode)
+    assert.equal(saved().PUBLIC_ORIGIN, 'https://' + hostname)
+    assert.doesNotMatch(out, /OK cloudflared|Downloading cloudflared/)
+  }
+  const offline = run(
+    'setup',
+    '--yes',
+    '--no-start',
+    '--tunnel',
+    'cloudflare',
+    '--no-install-cloudflared'
+  )
+  assert.doesNotMatch(offline, /OK cloudflared|Downloading cloudflared/)
+  rmSync(config)
   const plan = loginPlan(process.platform, home, home, home)
   manageEntry(plan, 'install')
   assert(existsSync(plan.path))
@@ -171,7 +218,19 @@ try {
   assert.equal((await done)[0], 1)
   await assert.rejects(discover(port))
   assert.match(output, /隧道进程已退出/)
-  run('setup', '--yes', '--stable', '--url', local, '--cloudflare-token-file', token, '--no-start')
+  const named = run(
+    'setup',
+    '--yes',
+    '--stable',
+    '--url',
+    local,
+    '--cloudflare-token-file',
+    token,
+    '--install-cloudflared',
+    '--no-start'
+  )
+  assert.match(named, /OK cloudflared/)
+  assert(!named.includes(contents))
   assert.equal(saved().TUNNEL, 'cloudflare-named')
   assert.equal(saved().CLOUDFLARE_TOKEN_FILE, token)
   assert(!readFileSync(config, 'utf8').includes(contents))
